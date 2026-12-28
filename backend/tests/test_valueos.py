@@ -235,8 +235,11 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
     assert chk["payment_provider"] == "razorpay_upi"
     assert chk["invoice_number"].startswith("PRF-")
 
-    done = client.post(f"/api/v1/billing/checkout/{chk['invoice_id']}/complete").json()
-    assert done["payment_status"] == "paid"
+    # Client-side completion must stay disabled (SEC-01); invoice only settles via verified webhook.
+    blocked = client.post(f"/api/v1/billing/checkout/{chk['invoice_id']}/complete")
+    assert blocked.status_code == 403
+    assert chk["checkout_url"] == ""
+    assert chk["payment_status"] == "disabled_pending_provider"
 
     t0 = time.perf_counter()
     pdf_res = client.get(f"/api/v1/billing/invoices/{chk['invoice_id']}/pdf")

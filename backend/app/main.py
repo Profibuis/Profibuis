@@ -111,6 +111,18 @@ def health() -> Dict[str, Any]:
     }
 
 
+@app.get("/ready")
+def ready():
+    from .db import db_session
+
+    try:
+        with db_session() as conn:
+            conn.execute("SELECT 1").fetchone()
+        return {"status": "ready", "database": "ok"}
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready", "database": "unavailable"})
+
+
 FRONTEND_OUT = next(
     (
         p
