@@ -1057,6 +1057,7 @@ export default function HomePage() {
                 <Link href="/terms">Terms of Service</Link>
                 <Link href="/privacy">Privacy Policy</Link>
                 <Link href="/refunds">Refund &amp; Cancellation</Link>
+                <Link href="/status">System Status</Link>
                 <Link href="/#faq">Security &amp; FAQ</Link>
                 <Link href="/about">About Founders</Link>
                 <Link href="/#demo-form">Request Pilot</Link>

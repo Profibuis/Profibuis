@@ -20,6 +20,7 @@ from .routers.business_os import router as business_os_router
 from .routers.core import router as core_router
 from .routers.crm import router as crm_router
 from .routers.enterprise import router as enterprise_router
+from .routers.oss_platform import router as oss_platform_router
 
 
 @asynccontextmanager
@@ -96,6 +97,7 @@ app.include_router(core_router)
 app.include_router(crm_router)
 app.include_router(enterprise_router)
 app.include_router(business_os_router)
+app.include_router(oss_platform_router)
 
 
 @app.get("/health")

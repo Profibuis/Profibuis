@@ -1,0 +1,111 @@
+# Profibuis — Self-Hosted Open-Source Production Stack (Zero Paid APIs, Zero Render)
+# Compatible with x86_64 and ARM64 Linux servers.
+# Usage:
+#   cp deploy/.env.oss.example deploy/.env.oss   # fill strong secrets
+#   docker compose -f deploy/docker-compose.oss.yml --env-file deploy/.env.oss up -d --build
+#
+# Security: PostgreSQL and model endpoints remain ONLY on the internal Docker network.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-profibuis}
+      POSTGRES_USER: ${POSTGRES_USER:-profibuis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env.oss}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-profibuis} -d ${POSTGRES_DB:-profibuis}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENV: production
+      OSS_ONLY_MODE: "true"
+      PORT: "7860"
+      CUSTOM_DOMAIN: ${CUSTOM_DOMAIN:-profibuis.com}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://profibuis.com}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-profibuis}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-profibuis}
+      DATABASE_PATH: /app/data/profibuis.db
+      VALUEOS_JWT_SECRET: ${VALUEOS_JWT_SECRET:?Set VALUEOS_JWT_SECRET}
+      VALUEOS_ADMIN_EMAIL: ${VALUEOS_ADMIN_EMAIL:-support@profibuis.com}
+      VALUEOS_ADMIN_PASSWORD: ${VALUEOS_ADMIN_PASSWORD:-}
+      PROFIBUIS_BACKUP_SECRET: ${PROFIBUIS_BACKUP_SECRET:?Set PROFIBUIS_BACKUP_SECRET}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
+      LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-}
+      MORPH_WORKER_URL: ${MORPH_WORKER_URL:-}
+    volumes:
+      - appdata:/app/data
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:7860/ready',timeout=4)\""]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+      - web
+
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["python", "-m", "backend.worker"]
+    environment:
+      ENV: production
+      OSS_ONLY_MODE: "true"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-profibuis}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-profibuis}
+      DATABASE_PATH: /app/data/profibuis.db
+      LOCAL_LLM_BASE_URL: ${LOCAL_LLM_BASE_URL:-}
+      MORPH_WORKER_URL: ${MORPH_WORKER_URL:-}
+    volumes:
+      - appdata:/app/data
+      - uploads:/app/uploads
+    networks:
+      - internal
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - web
+
+volumes:
+  pgdata:
+  appdata:
+  uploads:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    internal: true
+  web:
