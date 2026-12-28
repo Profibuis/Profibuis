@@ -108,9 +108,9 @@ def create_checkout_session(
         inv_id = f"inv_{uuid.uuid4().hex[:10]}"
         inv_num = f"{prefix}{datetime.now(timezone.utc).strftime('%Y%m')}-{uuid.uuid4().hex[:5].upper()}"
         now = datetime.now(timezone.utc).isoformat()
-        checkout_url = (
-            f"https://checkout.{brand.domain}/{chosen_provider}/{inv_id}?amount={total_amount}&currency={curr}"
-        )
+        # Do not fabricate a placeholder checkout URL; live checkout stays disabled until a verified provider API is connected.
+        checkout_url = ""
+        payment_status = "disabled_pending_provider"
 
         conn.execute(
             """
@@ -132,7 +132,7 @@ def create_checkout_session(
                 total_amount,
                 credit,
                 chosen_provider,
-                "checkout_created",
+                payment_status,
                 "PENDING_APPROVAL",
                 checkout_url,
                 customer_name,
@@ -161,7 +161,7 @@ def create_checkout_session(
         "tax_amount": tax_amount,
         "total_amount": total_amount,
         "payment_provider": chosen_provider,
-        "payment_status": "checkout_created",
+        "payment_status": payment_status,
         "approval_status": "PENDING_APPROVAL",
         "checkout_url": checkout_url,
         "customer_name": customer_name,

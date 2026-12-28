@@ -97,14 +97,18 @@ def resolve_user_from_auth(
         payload = decode_access_token(token)
         if not payload:
             raise HTTPException(status_code=401, detail="Invalid or expired authentication token")
-        ws_id = str(payload.get("workspace_id", "ws_demo"))
+        ws_id = str(payload.get("workspace_id") or "").strip()
+        user_id = str(payload.get("sub") or "").strip()
+        role = str(payload.get("role") or "").strip()
+        if not ws_id or not user_id or not role:
+            raise HTTPException(status_code=401, detail="Authentication token missing required identity claims.")
         if x_tenant_id and x_tenant_id != ws_id:
             raise HTTPException(status_code=403, detail="Cross-tenant access denied by Zero-Trust Isolation.")
         return {
-            "user_id": str(payload.get("sub", "usr_ashwin")),
+            "user_id": user_id,
             "workspace_id": ws_id,
-            "role": str(payload.get("role", "owner")),
-            "full_name": str(payload.get("full_name", "Ashwin G")),
+            "role": role,
+            "full_name": str(payload.get("full_name") or ""),
         }
 
     if x_tenant_id and not token:
@@ -874,18 +878,15 @@ def create_checkout(
 @router.post("/billing/checkout/{invoice_id}/complete")
 def complete_checkout(
     invoice_id: str,
-    background_tasks: BackgroundTasks,
     authorization: Optional[str] = Header(default=None),
     valueos_access: Optional[str] = Cookie(default=None),
     x_tenant_id: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
-    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
-    try:
-        paid = complete_checkout_payment(invoice_id, workspace_id=user["workspace_id"])
-        background_tasks.add_task(dispatch_webhook_event, paid.get("workspace_id", user["workspace_id"]), "invoice.paid", paid)
-        return paid
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    raise HTTPException(
+        status_code=403,
+        detail="Client-side payment completion is disabled. Invoices are marked paid only via verified server-side payment webhooks.",
+    )
 
 
 @router.post("/billing/webhook/payment")
@@ -894,15 +895,45 @@ async def payment_webhook(
     x_valueos_timestamp: Optional[str] = Header(default=None),
     x_valueos_signature: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
+    secret = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+    if not secret:
+        raise HTTPException(status_code=503, detail="Payment webhook secret is not configured.")
     raw_body = await request.body()
-    secret = os.getenv("RAZORPAY_WEBHOOK_SECRET") or get_settings().jwt_secret
     if not verify_webhook_hmac(secret, x_valueos_timestamp, x_valueos_signature, raw_body, max_skew_seconds=300):
         raise HTTPException(status_code=401, detail="Invalid or replayed webhook signature.")
-    payload = json.loads(raw_body.decode("utf-8"))
-    inv_id = payload.get("invoice_id")
+    try:
+        payload = json.loads(raw_body.decode("utf-8"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+
+    event_id = str(payload.get("event_id") or payload.get("id") or "").strip()
+    event_type = str(payload.get("event_type") or payload.get("event") or "").strip().lower()
+    inv_id = str(payload.get("invoice_id") or "").strip()
+    if not event_id:
+        raise HTTPException(status_code=400, detail="Missing webhook event_id.")
+    if event_type and event_type not in {"invoice.paid", "payment.captured", "subscription.activated"}:
+        return {"status": "ignored", "event_id": event_id, "event_type": event_type}
+
+    now = datetime.now(timezone.utc).isoformat()
+    with db_session() as conn:
+        seen = conn.execute("SELECT event_id FROM processed_webhook_events WHERE event_id = ?", (event_id,)).fetchone()
+        if seen:
+            return {"status": "duplicate_ignored", "event_id": event_id}
+        if inv_id:
+            inv = conn.execute("SELECT id, currency, total_amount FROM billing_invoices WHERE id = ?", (inv_id,)).fetchone()
+            if not inv:
+                raise HTTPException(status_code=404, detail="Invoice not found.")
+            if payload.get("currency") and str(payload["currency"]).upper() != str(inv["currency"]).upper():
+                raise HTTPException(status_code=400, detail="Webhook currency mismatch.")
+            if payload.get("amount") is not None and abs(float(payload["amount"]) - float(inv["total_amount"])) > 0.01:
+                raise HTTPException(status_code=400, detail="Webhook amount mismatch.")
+        conn.execute(
+            "INSERT INTO processed_webhook_events (event_id, provider, event_type, invoice_id, processed_at) VALUES (?, ?, ?, ?, ?)",
+            (event_id, str(payload.get("provider") or "razorpay"), event_type or "payment.verified", inv_id, now),
+        )
     if inv_id:
         return complete_checkout_payment(inv_id)
-    return {"status": "verified"}
+    return {"status": "verified", "event_id": event_id}
 
 
 @router.get("/billing/invoices")

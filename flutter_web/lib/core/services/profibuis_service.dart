@@ -82,15 +82,15 @@ class ProfibuisService {
       'organization_id': organizationId,
       'workspace_id': workspaceId,
       'agent_id': agentId,
-      'status': 'completed',
+      'status': 'queued',
       'summary': summary,
       'input_payload': inputPayload,
       'output_payload': {
-        'verified': true,
-        'recorded_at': DateTime.now().toUtc().toIso8601String(),
+        'verified': false,
+        'note': 'Queued — awaiting backend agent worker execution.',
+        'queued_at': DateTime.now().toUtc().toIso8601String(),
       },
       'created_by': user?.id,
-      'completed_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
 

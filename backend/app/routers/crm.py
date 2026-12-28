@@ -633,7 +633,9 @@ async def ingest_regional_webhook(
     raw_body = await request.body()
     hmac_verified = False
     if x_valueos_signature is not None or x_valueos_timestamp is not None:
-        secret = os.getenv("WHATSAPP_WEBHOOK_SECRET") or get_settings().jwt_secret
+        secret = os.getenv("WHATSAPP_WEBHOOK_SECRET", "").strip()
+        if not secret:
+            raise HTTPException(status_code=503, detail="WhatsApp webhook secret is not configured.")
         if not verify_webhook_hmac(secret, x_valueos_timestamp, x_valueos_signature, raw_body, max_skew_seconds=300):
             raise HTTPException(status_code=401, detail="Invalid or expired webhook HMAC signature.")
         hmac_verified = True

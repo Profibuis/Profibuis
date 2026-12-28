@@ -442,6 +442,14 @@ CREATE TABLE IF NOT EXISTS hitl_approval_queue (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS processed_webhook_events (
+    event_id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    invoice_id TEXT NOT NULL DEFAULT '',
+    processed_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_leads_ws_stage ON leads (workspace_id, stage);
 CREATE INDEX IF NOT EXISTS idx_leads_ws_created ON leads (workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_teri_memory_ws ON teri_learning_memory (workspace_id, updated_at DESC);
