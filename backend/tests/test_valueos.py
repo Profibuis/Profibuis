@@ -559,26 +559,43 @@ def test_14_zero_trust_cyber_hardening_owasp_isolation_firewall_and_hmac(client)
     assert r3.status_code == 429
     rate_limiter.reset()
 
-    # 6. HMAC-SHA256 Webhook Verification & 5-Min Replay Guard
+    # 6. HMAC-SHA256 Webhook Verification & 5-Min Replay Guard (fails closed 503 without secret)
     body_bytes = b'{"name":"Signed Lead","phone":"+919811112222","message":"Need quote"}'
     old_ts = str(int(time.time()) - 600)
-    bad_sig = sign_webhook_payload("valueos-dev-change-this-secret-in-production-2026", old_ts, body_bytes)
-    expired = client.post(
-        "/api/v1/leads/webhook/chennai",
-        content=body_bytes,
-        headers={"Content-Type": "application/json", "X-ValueOS-Timestamp": old_ts, "X-ValueOS-Signature": bad_sig},
-    )
-    assert expired.status_code == 401
+    test_secret = "ci-whatsapp-webhook-secret"
+    prev_secret = os.environ.pop("WHATSAPP_WEBHOOK_SECRET", None)
+    try:
+        missing_sig = sign_webhook_payload(test_secret, old_ts, body_bytes)
+        unconfigured = client.post(
+            "/api/v1/leads/webhook/chennai",
+            content=body_bytes,
+            headers={"Content-Type": "application/json", "X-ValueOS-Timestamp": old_ts, "X-ValueOS-Signature": missing_sig},
+        )
+        assert unconfigured.status_code == 503
 
-    fresh_ts = str(int(time.time()))
-    good_sig = sign_webhook_payload("valueos-dev-change-this-secret-in-production-2026", fresh_ts, body_bytes)
-    ok_hook = client.post(
-        "/api/v1/leads/webhook/chennai",
-        content=body_bytes,
-        headers={"Content-Type": "application/json", "X-ValueOS-Timestamp": fresh_ts, "X-ValueOS-Signature": good_sig},
-    )
-    assert ok_hook.status_code == 200
-    assert ok_hook.json()["name"] == "Signed Lead"
+        os.environ["WHATSAPP_WEBHOOK_SECRET"] = test_secret
+        bad_sig = sign_webhook_payload(test_secret, old_ts, body_bytes)
+        expired = client.post(
+            "/api/v1/leads/webhook/chennai",
+            content=body_bytes,
+            headers={"Content-Type": "application/json", "X-ValueOS-Timestamp": old_ts, "X-ValueOS-Signature": bad_sig},
+        )
+        assert expired.status_code == 401
+
+        fresh_ts = str(int(time.time()))
+        good_sig = sign_webhook_payload(test_secret, fresh_ts, body_bytes)
+        ok_hook = client.post(
+            "/api/v1/leads/webhook/chennai",
+            content=body_bytes,
+            headers={"Content-Type": "application/json", "X-ValueOS-Timestamp": fresh_ts, "X-ValueOS-Signature": good_sig},
+        )
+        assert ok_hook.status_code == 200
+        assert ok_hook.json()["name"] == "Signed Lead"
+    finally:
+        if prev_secret is None:
+            os.environ.pop("WHATSAPP_WEBHOOK_SECRET", None)
+        else:
+            os.environ["WHATSAPP_WEBHOOK_SECRET"] = prev_secret
 
 
 def test_15_autonomous_website_xray_and_gap_filling(client):
@@ -859,7 +876,7 @@ def test_20_scoped_api_keys_outbound_hmac_webhooks_and_sso_magic_link(client):
 
 
 def test_21_encrypted_backup_retention_and_48h_token_watchdog(client, tmp_path):
-    from scripts.backup_and_watchdog import run_daily_backup_and_watchdog
+    from backend.scripts.backup_and_watchdog import run_daily_backup_and_watchdog
 
     backup_dir = tmp_path / "backups"
     backup_dir.mkdir(parents=True, exist_ok=True)

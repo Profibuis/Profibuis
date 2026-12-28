@@ -11,7 +11,8 @@ from backend.app.security import create_access_token
 
 @pytest.fixture
 def anon_client():
-    return TestClient(app)
+    with TestClient(app) as c:
+        yield c
 
 
 @pytest.mark.parametrize(
