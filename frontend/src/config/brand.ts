@@ -22,10 +22,10 @@ export const DEFAULT_BRAND_CONFIG: BrandConfig = {
   category: 'Autonomous Business Operating System',
   tagline: 'Profibuis — The Autonomous Business Operating System That Moves Your Business Forward.',
   invoicePrefix: 'PRF-',
-  domain: 'profibuis.ai',
-  supportEmail: 'concierge@profibuis.ai',
+  domain: 'profibuis.com',
+  supportEmail: 'support@profibuis.com',
   primaryAccent: '#4F46E5',
-  bookingBaseUrl: 'https://profibuis.ai/book',
+  bookingBaseUrl: 'https://profibuis.com/book',
   founders: [
     {
       name: 'Ashwin G',

@@ -19,10 +19,10 @@ class BrandIdentity:
     category: str = "Autonomous Business Operating System"
     tagline: str = "Profibuis — The Autonomous Business Operating System That Moves Your Business Forward."
     invoice_prefix: str = "PRF-"
-    domain: str = os.getenv("PROFIBUIS_BRAND_DOMAIN", "profibuis.ai")
-    support_email: str = "concierge@profibuis.ai"
+    domain: str = os.getenv("PROFIBUIS_BRAND_DOMAIN", "profibuis.com")
+    support_email: str = "support@profibuis.com"
     primary_accent: str = "#4F46E5"
-    booking_base_url: str = "https://profibuis.ai/book"
+    booking_base_url: str = "https://profibuis.com/book"
     tax_entity_name: str = "Profibuis Technologies Pvt. Ltd."
     gstin_vat_id: str = "33AABCP8812K1Z9"
     founders: List[Dict[str, str]] | None = None
