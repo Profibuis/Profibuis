@@ -100,7 +100,7 @@ systemctl enable --now profibuis
 systemctl restart profibuis
 
 echo "[6/6] Installing daily encrypted backup & 48h token watchdog cron..."
-CRON_LINE="0 2 * * * cd $APP_DIR && set -a && . $APP_DIR/.env && set +a && $APP_DIR/.venv/bin/python scripts/backup_and_watchdog.py >> $APP_DIR/logs/backup.log 2>&1"
+CRON_LINE="0 2 * * * cd $APP_DIR && set -a && . $APP_DIR/.env && set +a && $APP_DIR/.venv/bin/python backend/scripts/backup_and_watchdog.py >> $APP_DIR/logs/backup.log 2>&1"
 (crontab -u "$APP_USER" -l 2>/dev/null | grep -v "backup_and_watchdog.py"; echo "$CRON_LINE") | crontab -u "$APP_USER" -
 
 echo

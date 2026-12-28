@@ -143,8 +143,10 @@ export function SunlitShell({ children, currency = 'INR', onCurrencyChange }: Su
                 Governance &amp; Trust
               </div>
               <div style={{ display: 'grid', gap: 9, fontSize: 13.5 }}>
+                <Link href="/terms" style={{ color: 'var(--ink-secondary)' }}>Terms of Service</Link>
+                <Link href="/privacy" style={{ color: 'var(--ink-secondary)' }}>Privacy Policy</Link>
+                <Link href="/refunds" style={{ color: 'var(--ink-secondary)' }}>Refund &amp; Cancellation</Link>
                 <Link href="/about" style={{ color: 'var(--ink-secondary)' }}>Founders &amp; Leadership</Link>
-                <Link href="/about#privacy" style={{ color: 'var(--ink-secondary)' }}>Privacy &amp; Data Isolation</Link>
                 <Link href="/platform#security" style={{ color: 'var(--ink-secondary)' }}>Profibuis Aegis™ Shield</Link>
                 <Link href="/#faq" style={{ color: 'var(--ink-secondary)' }}>Executive FAQ</Link>
               </div>

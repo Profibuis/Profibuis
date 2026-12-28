@@ -1,8 +1,19 @@
 # ==============================================================================
-# Profibuis — Single-Container Production Dockerfile (Flutter Web + FastAPI)
-# Works on Render ($PORT), Hugging Face Spaces (port 7860, uid 1000), or any VPS.
+# Profibuis — Single-Container Production Dockerfile (Next.js Export + FastAPI)
+# Works on AWS App Runner / EC2, Google Cloud Run, Render ($PORT), or any VPS.
 # ENV=production hides /docs, /redoc and /openapi.json.
 # ==============================================================================
+
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /app/frontend
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY frontend/package*.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY frontend/ ./
+RUN npm run build
 
 FROM python:3.12-slim AS runtime
 
@@ -23,8 +34,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r ./backend/requirements.txt
 
 COPY backend/ ./backend/
-COPY scripts/ ./scripts/
-COPY flutter_web/build/web ./backend/static
+COPY --from=frontend-builder /app/frontend/out ./backend/static
 
 RUN rm -rf ./backend/tests && \
     mkdir -p /app/data /app/logs && \

@@ -1054,8 +1054,11 @@ export default function HomePage() {
             <div>
               <div style={{ fontWeight: 700, color: 'var(--ink-primary)', marginBottom: 10 }}>Trust &amp; Legal</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <Link href="/terms">Terms of Service</Link>
+                <Link href="/privacy">Privacy Policy</Link>
+                <Link href="/refunds">Refund &amp; Cancellation</Link>
                 <Link href="/#faq">Security &amp; FAQ</Link>
-                <Link href="/about/">About Founders</Link>
+                <Link href="/about">About Founders</Link>
                 <Link href="/#demo-form">Request Pilot</Link>
               </div>
             </div>
