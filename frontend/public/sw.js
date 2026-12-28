@@ -1,5 +1,5 @@
 /* Profibuis Lightweight PWA App-Shell Service Worker (never caches /api/ calls) */
-const CACHE_NAME = 'profibuis-shell-v1';
+const CACHE_NAME = 'profibuis-shell-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

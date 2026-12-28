@@ -148,26 +148,41 @@ const MODULES_16 = [
   { name: 'Integrations & Settings', desc: 'HMAC webhooks, scoped API keys, SSO/OIDC, and brand configuration.' },
 ];
 
+const CANONICAL_12_AGENTS = [
+  { name: 'Morph', role: 'Image generation & editing (durable queue; separate exact text layer)' },
+  { name: 'Scout', role: 'Lawful lead discovery & source-attributed research' },
+  { name: 'Concierge', role: '24/7 multilingual inquiry qualification' },
+  { name: 'Studio', role: 'QR pamphlet & layout composition' },
+  { name: 'Command', role: 'Executive Command Centre & daily overview' },
+  { name: 'Bridge', role: 'CSV migration & modular integrations' },
+  { name: 'Aegis', role: 'Security, RBAC, consent & privacy shield' },
+  { name: 'Ledger', role: 'Flat-tier billing, GST/VAT PDFs & approvals' },
+  { name: 'Retain', role: 'Deal-decay monitoring & human takeover' },
+  { name: 'Pulse', role: 'Revenue signals & simulation models' },
+  { name: 'Sandbox', role: 'Isolated private QA & staging mode' },
+  { name: 'Analyst', role: 'Guarded read-only analytics & reports' },
+];
+
 const FAQS = [
   {
-    q: 'How does flat workspace pricing work compared to per-seat CRMs?',
-    a: 'Instead of charging per user seat as your team grows, each Profibuis tier includes a generous user allowance (up to Unlimited Users on Ultra Pro) with all 16 modules built in.',
+    q: 'How does flat workspace pricing work?',
+    a: 'Each Profibuis workspace plan includes a clear user allowance — Basic (up to 3), Growth (up to 8), Professional (up to 20), Business (up to 50), and Enterprise (custom) — with no hidden per-seat surprise charges.',
   },
   {
-    q: 'How fast can we adapt Profibuis to our industry?',
-    a: 'Sector Morph configures your pipeline stages, custom fields, BANT qualification rules, custom domain visuals, and multilingual scripts in under 60 seconds.',
+    q: 'Is Profibuis built on open-source, self-hostable technology?',
+    a: 'Yes. The backend uses FastAPI, PostgreSQL 16 + pgvector, a durable PostgreSQL-backed job worker, and Caddy HTTPS with permissive Apache-2.0 / MIT open-weight AI candidates — zero mandatory paid AI APIs or proprietary lock-in.',
   },
   {
-    q: 'Are invoices or broadcasts sent automatically without review?',
-    a: 'No. Profibuis enforces a Human-in-the-Loop approval gate (PENDING_APPROVAL -> APPROVED -> SENT) so your team approves invoices before they are sent.',
+    q: 'Are invoices, messages, or high-impact actions sent automatically without review?',
+    a: 'No. Profibuis enforces explicit human approval gates (PENDING_APPROVAL → APPROVED → SENT) before sensitive actions, external messages, or invoices are executed.',
   },
   {
-    q: 'How does Profibuis protect customer contact data?',
-    a: 'Every API route is deny-by-default with workspace isolation, anti-poaching phone/email masking for junior reps, bulk CSV export restrictions, and audit logging.',
+    q: 'How are Customer Revenue Autopilot and the Internal Growth Engine separated?',
+    a: 'They are strictly isolated. Customer Revenue Autopilot operates only inside a subscriber’s own tenant workspace, while the internal Profibuis Growth Engine never accesses private customer CRM data.',
   },
   {
-    q: 'What happens to the 14-day Live Pilot fee if we upgrade?',
-    a: '100% of your 14-day Live Pilot Trial fee is credited toward any monthly plan when you upgrade.',
+    q: 'Do core CRM workflows still work if AI models are unavailable?',
+    a: 'Yes. Contacts, companies, leads, pipelines, tasks, notes, and reporting are designed to run independently of AI inference. See /status for live deployment transparency.',
   },
 ];
 
@@ -205,7 +220,7 @@ export default function HomePage() {
   const [domainImageSrc, setDomainImageSrc] = useState('/images/niche-dealership.jpg');
   const [morphing, setMorphing] = useState(false);
 
-  const [selectedTier, setSelectedTier] = useState('Tier 0 — Live Pilot Trial (14 Days)');
+  const [selectedTier, setSelectedTier] = useState('Basic — ₹599/month');
   const [formName, setFormName] = useState('');
   const [formCompany, setFormCompany] = useState('');
   const [formRole, setFormRole] = useState('');
@@ -289,10 +304,10 @@ export default function HomePage() {
       setFormCompany('');
       setFormRole('');
       setFormNote('');
-    } catch (err) {
+    } catch {
       setSubmitStatus({
         ok: false,
-        msg: err instanceof Error ? err.message : 'Unable to submit right now. Please try again.',
+        msg: 'Our enquiry backend is being connected. Please email support@profibuis.com with your workspace requirements.',
       });
     } finally {
       setSubmitting(false);
@@ -758,13 +773,71 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* OPEN-SOURCE ZERO-SUBSCRIPTION ARCHITECTURE SECTION */}
+        <section id="open-source" className="pf-section">
+          <div className="container">
+            <div className="pf-section-head">
+              <div className="eyebrow" style={{ marginBottom: 10 }}>Open-Source &bull; Self-Hostable &bull; Zero Paid AI Lock-In</div>
+              <h2 className="pf-section-title">One Modular CRM &amp; 12-Agent Workforce You Own</h2>
+              <p className="pf-section-sub">
+                Built around FastAPI, PostgreSQL 16 + pgvector, a durable job worker, Caddy HTTPS, and permissively
+                licensed open-weight AI candidates (Apache-2.0 / MIT). Core CRM stays usable even when AI models are offline.
+              </p>
+            </div>
+
+            <div className="grid-2" style={{ marginBottom: 24 }}>
+              <div className="glass-card" style={{ padding: 24 }}>
+                <h3 style={{ fontSize: '1.12rem', marginBottom: 8 }}>Customer Revenue Autopilot</h3>
+                <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
+                  Runs exclusively inside each customer’s isolated workspace to discover opportunities, qualify leads,
+                  manage follow-ups, track relationships, and surface verifiable outcomes with human approval gates.
+                </p>
+              </div>
+              <div className="glass-card" style={{ padding: 24 }}>
+                <h3 style={{ fontSize: '1.12rem', marginBottom: 8 }}>Internal Profibuis Growth Engine</h3>
+                <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
+                  Strictly separated database permissions, credentials, memory, and workflows solely for Profibuis’s
+                  own enquiries, onboarding, and retention — never accesses private customer CRM records.
+                </p>
+              </div>
+            </div>
+
+            <div className="glass-card" style={{ padding: 24, marginBottom: 20 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+                <h3 style={{ fontSize: '1.1rem', margin: 0 }}>The 12 Canonical Profibuis Agents</h3>
+                <Link href="/status" className="btn-glass" style={{ padding: '7px 14px', fontSize: '0.82rem' }}>
+                  <span>View Live Status &amp; Transparency</span>
+                  <ArrowRight size={14} />
+                </Link>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                {CANONICAL_12_AGENTS.map((agent) => (
+                  <div
+                    key={agent.name}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      border: '1px solid var(--glass-border)',
+                      background: 'rgba(255,255,255,0.03)',
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--ink-primary)' }}>{agent.name}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: 2 }}>{agent.role}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* PRICING SECTION */}
         <section id="pricing" className="pf-section">
           <div className="container">
             <div className="pf-section-head">
-              <h2 className="pf-section-title">Flat Workspace Pricing. Zero Seat Tax.</h2>
+              <h2 className="pf-section-title">Transparent Monthly Workspace Pricing</h2>
               <p className="pf-section-sub">
-                Start with a 14-day Live Pilot Trial (100% credited on upgrade). Choose your currency:
+                Flat workspace tiers with no hidden per-seat surprise fees. No free-forever plan or public free demo —
+                choose the plan that matches your team size:
               </p>
 
               <div style={{ display: 'inline-flex', gap: 8, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -783,7 +856,8 @@ export default function HomePage() {
 
             <div className="pricing-grid">
               {tiers.map((tier) => {
-                const isFeatured = tier.id === 'tier_3_scale_pro' || tier.id === 'tier_4_ultra_pro';
+                const isFeatured = tier.id === 'tier_professional';
+                const isCustom = tier.id === 'tier_enterprise' || (tier.price ?? tier.amount ?? 0) === 0;
                 return (
                   <div
                     key={tier.id}
@@ -791,7 +865,7 @@ export default function HomePage() {
                   >
                     <div>
                       <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--cyan)', marginBottom: 4 }}>
-                        {tier.code} • {tier.badge}
+                        {tier.badge}
                       </div>
                       <h3 style={{ fontSize: '1.08rem', marginBottom: 8 }}>{tier.name}</h3>
                       <div
@@ -802,10 +876,10 @@ export default function HomePage() {
                           marginBottom: 4,
                         }}
                       >
-                        {formatMoney(tier.price ?? tier.amount ?? 0, currency)}
+                        {isCustom ? 'Custom' : `${formatMoney(tier.price ?? tier.amount ?? 0, currency)}/mo`}
                       </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginBottom: 14 }}>
-                        {tier.billing_cycle} • {tier.max_users === -1 ? 'Unlimited users' : `Up to ${tier.max_users} users`}
+                        {isCustom ? 'Custom terms & users' : `Up to ${tier.max_users} users`}
                       </div>
 
                       <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -823,7 +897,7 @@ export default function HomePage() {
                       onClick={() => handleSelectPlan(tier)}
                       className={isFeatured ? 'btn-grad btn-full' : 'btn-glass btn-full'}
                     >
-                      <span>Select {tier.code}</span>
+                      <span>{isCustom ? 'Contact Sales' : `Select ${tier.name}`}</span>
                     </button>
                   </div>
                 );
@@ -888,7 +962,7 @@ export default function HomePage() {
               }}
             >
               <div style={{ textAlign: 'center', marginBottom: 22 }}>
-                <h2 style={{ fontSize: '1.65rem', marginBottom: 8 }}>Start Your 14-Day Pilot</h2>
+                <h2 style={{ fontSize: '1.65rem', marginBottom: 8 }}>Request Workspace Access</h2>
                 <p style={{ color: 'var(--ink-muted)', margin: 0 }}>
                   Selected plan: <strong style={{ color: 'var(--ink-primary)' }}>{selectedTier}</strong>
                 </p>
@@ -963,7 +1037,7 @@ export default function HomePage() {
                     style={{ marginTop: 3 }}
                   />
                   <span>
-                    I consent to Profibuis storing this request to schedule my pilot and onboarding (DPDP / GDPR compliant).
+                    I consent to Profibuis storing this enquiry to respond about workspace plans and onboarding (DPDP / GDPR compliant).
                   </span>
                 </label>
 
@@ -984,7 +1058,7 @@ export default function HomePage() {
                 )}
 
                 <button type="submit" disabled={submitting} className="btn-grad btn-full">
-                  <span>{submitting ? 'Submitting...' : 'Request 14-Day Pilot'}</span>
+                  <span>{submitting ? 'Submitting...' : 'Submit Workspace Enquiry'}</span>
                   <ArrowRight size={16} />
                 </button>
               </form>
@@ -1060,7 +1134,7 @@ export default function HomePage() {
                 <Link href="/status">System Status</Link>
                 <Link href="/#faq">Security &amp; FAQ</Link>
                 <Link href="/about">About Founders</Link>
-                <Link href="/#demo-form">Request Pilot</Link>
+                <Link href="/#demo-form">Request Access</Link>
               </div>
             </div>
           </div>
