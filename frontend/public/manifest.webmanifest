@@ -1,0 +1,19 @@
+{
+  "name": "Profibuis — Autonomous Business Operating System",
+  "short_name": "Profibuis",
+  "description": "Autonomous Business Operating System with 12 AI engines, 16 modules, and flat tier pricing.",
+  "start_url": "/dashboard/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F6FB",
+  "theme_color": "#3B28CC",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

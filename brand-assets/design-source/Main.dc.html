@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profibuis — Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAFAFC}
+a{color:#4F46E5}a:hover{color:#3730A3}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid rgba(79,70,229,.35);outline-offset:2px}
+textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #FAFAFC; color: #0F172A; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; display: flex; flex-wrap: wrap; align-items: stretch">
+
+  <!-- Slim navigation: six plain-word destinations, nothing nested -->
+  <nav aria-label="Main" style="flex: 1 1 220px; max-width: 232px; min-width: 200px; box-sizing: border-box; padding: 20px 14px; background: #FFFFFF; border-right: 1px solid #E8EAF0; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 8px">
+      <svg width="30" height="30" viewBox="0 0 48 48" role="img" aria-label="Profibuis logo"><rect width="48" height="48" rx="13" fill="{{accent}}"></rect><path d="M17 35V13h9.5a7.5 7.5 0 0 1 0 15H22" fill="none" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="32.5" cy="34.5" r="3.4" fill="#6EE7B7"></circle></svg>
+      <span style="font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-weight: 800; font-size: 18px; letter-spacing: -0.02em">Profibuis</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <a href="#queue" aria-current="page" style="display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 12px; border-radius: 10px; background: #EEF0FF; color: #312E81; font-weight: 600; text-decoration: none">
+        <span style="display: flex; align-items: center; gap: 10px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 12l5 5L20 6"></path></svg>Today</span>
+        <span style="font-size: 12px; font-weight: 700; background: #FFFFFF; padding: 1px 8px; border-radius: 99px">{{remaining}}</span>
+      </a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; color: #475569; text-decoration: none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c.8-3.4 3.2-5 6-5s5.2 1.6 6 5M16 4.5a3.5 3.5 0 0 1 0 7M21 20c-.5-2.4-1.8-3.9-3.5-4.6"></path></svg>Customers</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; color: #475569; text-decoration: none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path></svg>Deals</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; color: #475569; text-decoration: none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"></path></svg>Conversations</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; color: #475569; text-decoration: none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"></path></svg>Invoices</a>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; color: #475569; text-decoration: none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"></path></svg>Reports</a>
+    </div>
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+      <div style="padding: 12px; border-radius: 12px; background: #F6F7FB; font-size: 12.5px; color: #475569">
+        <div style="font-weight: 600; color: #0F172A; margin-bottom: 2px">AI autopilot: On</div>
+        Drafts everything. Sends nothing without your approval.
+      </div>
+      <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; color: #475569; text-decoration: none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg>Settings</a>
+    </div>
+  </nav>
+
+  <!-- Workspace -->
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 48px">
+    <div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+
+      <!-- Top bar -->
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <label for="ask" style="flex: 1 1 320px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; background: #FFFFFF; border: 1px solid #E2E5EC; border-radius: 12px; color: #64748B">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <input id="ask" type="text" placeholder="Find a customer or ask: “Which deals are at risk?”" style="flex: 1; border: 0; outline: none; background: transparent; font: inherit; color: #0F172A; min-width: 0">
+          <span style="font-size: 11.5px; font-weight: 600; color: #64748B; border: 1px solid #E2E5EC; border-radius: 6px; padding: 1px 6px">⌘K</span>
+        </label>
+        <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #E2E5EC; background: #FFFFFF; color: #0F172A; font-weight: 600; font-size: 14px">+ New customer</button>
+        <div aria-label="Signed in as Ashwin G" style="width: 40px; height: 40px; border-radius: 50%; background: #E0E7FF; color: #3730A3; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">AG</div>
+      </div>
+
+      <!-- Outcome-first header -->
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+        <div>
+          <div style="font-size: 13px; color: #64748B; font-weight: 500">Saturday, 12 December</div>
+          <h1 style="margin: 4px 0 6px; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 30px; line-height: 1.2; letter-spacing: -0.025em; font-weight: 800">Good morning, Ashwin</h1>
+          <p style="margin: 0; font-size: 15px; color: #475569"><strong style="color: #0F172A">{{remaining}} actions</strong> are ready for you. About {{minutes}} minutes. Approving them moves <strong style="color: #0F172A">₹{{atStake}}</strong> in deals forward.</p>
+        </div>
+        <sc-if value="{{hasHigh}}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{approveHigh}}" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: {{accent}}; color: #FFFFFF; font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 12l5 5L20 6"></path></svg>Approve {{highCount}} high-confidence</button>
+        </sc-if>
+      </div>
+
+      <!-- Progress strip -->
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #E8EAF0; border-radius: 14px; padding: 14px 16px"><div style="font-size: 12.5px; color: #64748B">Done today</div><div style="font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums">{{doneCount}} <span style="font-size: 13px; font-weight: 500; color: #64748B">of 5</span></div><div style="height: 6px; background: #EEF0F4; border-radius: 99px; margin-top: 8px; overflow: hidden"><div style="height: 100%; width: {{progressPct}}; background: #10B981; border-radius: 99px"></div></div></div>
+        <div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #E8EAF0; border-radius: 14px; padding: 14px 16px"><div style="font-size: 12.5px; color: #64748B">Replies waiting on you</div><div style="font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums">{{replyCount}}</div><div style="font-size: 12.5px; color: #64748B">Fastest reply wins the deal</div></div>
+        <div style="flex: 1 1 180px; background: #FFFFFF; border: 1px solid #E8EAF0; border-radius: 14px; padding: 14px 16px"><div style="font-size: 12.5px; color: #64748B">Handled by AI overnight</div><div style="font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums">14</div><div style="font-size: 12.5px; color: #64748B">All logged in the audit trail</div></div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+        <!-- Action queue -->
+        <section id="queue" aria-label="Action queue" style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+            <h2 style="margin: 0; font-family: 'Plus Jakarta Sans', Inter, sans-serif; font-size: 17px; font-weight: 700">Your action queue</h2>
+            <div role="group" aria-label="Filter" style="display: flex; gap: 4px; background: #F1F2F6; padding: 4px; border-radius: 10px">
+              <sc-for list="{{tabs}}" as="tab" hint-placeholder-count="3">
+                <button type="button" onClick="{{tab.pick}}" aria-pressed="{{tab.active}}" style="{{tab.style}}">{{tab.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+
+          <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+            <div style="background: #FFFFFF; border: 1px dashed #D5D9E2; border-radius: 16px; padding: 48px 24px; text-align: center">
+              <div style="width: 44px; height: 44px; margin: 0 auto 12px; border-radius: 50%; background: #ECFDF5; color: #047857; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 12l5 5L20 6"></path></svg></div>
+              <div style="font-weight: 700; font-size: 16px">You're all caught up</div>
+              <div style="color: #64748B">New actions appear here the moment the AI has something ready.</div>
+            </div>
+          </sc-if>
+
+          <sc-for list="{{items}}" as="item" hint-placeholder-count="4">
+            <article style="{{item.cardStyle}}">
+              <div style="display: flex; gap: 14px; align-items: flex-start">
+                <button type="button" onClick="{{item.pick}}" aria-label="Open {{item.customer}} profile" style="flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; border: 0; background: {{item.avatarBg}}; color: {{item.avatarInk}}; font-weight: 700; font-size: 13px">{{item.initials}}</button>
+                <div style="flex: 1; min-width: 0">
+                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 2px">
+                    <span style="font-size: 12px; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em">{{item.kindLabel}}</span>
+                    <span style="{{item.confStyle}}"><span style="width: 6px; height: 6px; border-radius: 50%; background: currentColor"></span>{{item.confLabel}} · {{item.conf}}%</span>
+                    <sc-if value="{{item.handedOver}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #9A3412; background: #FFF7ED; padding: 2px 8px; border-radius: 99px">You're handling this</span></sc-if>
+                  </div>
+                  <h3 style="margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35">{{item.outcome}}</h3>
+                  <div style="font-size: 13px; color: #64748B">{{item.customer}} · {{item.company}} · {{item.channel}} · <span style="font-variant-numeric: tabular-nums">{{item.value}}</span></div>
+
+                  <!-- Plain-English reasoning tag -->
+                  <div style="margin-top: 10px; display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: #334155; background: #F7F8FB; border-radius: 10px; padding: 9px 12px">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6366F1" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 3px"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>
+                    <span><strong style="font-weight: 600">Why:</strong> {{item.reason}}</span>
+                  </div>
+                  <sc-if value="{{item.showWhy}}" hint-placeholder-val="{{ false }}">
+                    <ul style="margin: 8px 0 0; padding: 0 0 0 30px; font-size: 13px; color: #475569; display: flex; flex-direction: column; gap: 3px">
+                      <sc-for list="{{item.evidence}}" as="ev" hint-placeholder-count="3"><li>{{ev}}</li></sc-for>
+                    </ul>
+                  </sc-if>
+
+                  <!-- Draft or deal update -->
+                  <sc-if value="{{item.isReply}}" hint-placeholder-val="{{ true }}">
+                    <div style="margin-top: 10px; border: 1px solid #E8EAF0; border-radius: 12px; padding: 12px 14px">
+                      <div style="font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 4px">AI draft · {{item.channel}}</div>
+                      <sc-if value="{{item.editing}}" hint-placeholder-val="{{ false }}">
+                        <label for="draft-{{item.id}}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Edit draft</label>
+                        <textarea id="draft-{{item.id}}" value="{{item.draftText}}" onChange="{{item.onDraft}}" rows="3" style="width: 100%; box-sizing: border-box; border: 1px solid #C7CCF9; border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.5; color: #0F172A; resize: vertical"></textarea>
+                      </sc-if>
+                      <sc-if value="{{item.notEditing}}" hint-placeholder-val="{{ true }}">
+                        <p style="margin: 0; font-size: 14px; color: #0F172A">{{item.draftText}}</p>
+                      </sc-if>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{item.isUpdate}}" hint-placeholder-val="{{ false }}">
+                    <div style="margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #E8EAF0; border-radius: 10px; padding: 8px 12px; font-size: 13.5px; font-weight: 500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>{{item.update}}</div>
+                  </sc-if>
+
+                  <!-- One-click actions -->
+                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px">
+                    <button type="button" onClick="{{item.approve}}" style="min-height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: {{accent}}; color: #FFFFFF; font-weight: 600; font-size: 14px">{{item.approveLabel}}</button>
+                    <sc-if value="{{item.isReply}}" hint-placeholder-val="{{ true }}">
+                      <button type="button" onClick="{{item.edit}}" style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #D5D9E2; background: #FFFFFF; color: #0F172A; font-weight: 600; font-size: 14px">{{item.editLabel}}</button>
+                    </sc-if>
+                    <button type="button" onClick="{{item.dismiss}}" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 0; background: transparent; color: #475569; font-weight: 500; font-size: 14px">Dismiss</button>
+                    <button type="button" onClick="{{item.toggleWhy}}" aria-expanded="{{item.showWhy}}" style="margin-left: auto; min-height: 40px; padding: 0 8px; border: 0; background: transparent; color: #4F46E5; font-weight: 600; font-size: 13px">{{item.whyLabel}}</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </sc-for>
+        </section>
+
+        <!-- Contextual customer profile -->
+        <aside aria-label="Customer profile" style="flex: 1 1 340px; max-width: 400px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+          <div style="background: #FFFFFF; border: 1px solid #E8EAF0; border-radius: 16px; padding: 20px">
+            <div style="display: flex; gap: 12px; align-items: center">
+              <div style="width: 48px; height: 48px; border-radius: 50%; background: {{p.avatarBg}}; color: {{p.avatarInk}}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px">{{p.initials}}</div>
+              <div style="min-width: 0">
+                <div style="font-weight: 700; font-size: 17px">{{p.name}}</div>
+                <div style="font-size: 13px; color: #64748B">{{p.company}} · {{p.city}}</div>
+              </div>
+            </div>
+            <p style="margin: 14px 0 0; font-size: 13.5px; color: #334155">{{p.summary}}</p>
+
+            <div style="margin-top: 16px">
+              <div style="display: flex; justify-content: space-between; font-size: 12px; color: #64748B; margin-bottom: 6px"><span>Deal stage</span><strong style="color: #0F172A">{{p.stageName}}</strong></div>
+              <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px">
+                <sc-for list="{{p.stages}}" as="s" hint-placeholder-count="5"><div title="{{s.name}}" style="{{s.style}}"></div></sc-for>
+              </div>
+            </div>
+
+            <dl style="margin: 16px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; font-size: 13px">
+              <div><dt style="color: #64748B">Deal value</dt><dd style="margin: 0; font-weight: 600; font-variant-numeric: tabular-nums">{{p.value}}</dd></div>
+              <div><dt style="color: #64748B">Last contact</dt><dd style="margin: 0; font-weight: 600">{{p.last}}</dd></div>
+              <div><dt style="color: #64748B">Prefers</dt><dd style="margin: 0; font-weight: 600">{{p.channel}}</dd></div>
+              <div><dt style="color: #64748B">Owner</dt><dd style="margin: 0; font-weight: 600">{{p.owner}}</dd></div>
+            </dl>
+          </div>
+
+          <!-- One-click human takeover -->
+          <div style="{{takeoverBox}}">
+            <sc-if value="{{isTakenOver}}" hint-placeholder-val="{{ false }}">
+              <div style="font-weight: 700; font-size: 15px; color: #7C2D12">You're handling {{p.first}}</div>
+              <p style="margin: 4px 0 12px; font-size: 13px; color: #9A3412">AI is paused for this customer for 2 hours. It will keep taking notes, and won't send anything.</p>
+              <button type="button" onClick="{{toggleTakeover}}" style="width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid #FDBA74; background: #FFFFFF; color: #7C2D12; font-weight: 600; font-size: 14px">Hand back to AI</button>
+            </sc-if>
+            <sc-if value="{{notTakenOver}}" hint-placeholder-val="{{ true }}">
+              <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #10B981"></span>AI is assisting {{p.first}}</div>
+              <p style="margin: 4px 0 12px; font-size: 13px; color: #475569">Want to talk to them yourself? Take over in one click. The AI steps back instantly.</p>
+              <button type="button" onClick="{{toggleTakeover}}" style="width: 100%; min-height: 44px; border-radius: 10px; border: 0; background: #0F172A; color: #FFFFFF; font-weight: 600; font-size: 14px">Take over conversation</button>
+            </sc-if>
+          </div>
+
+          <!-- Audit trail -->
+          <div style="background: #FFFFFF; border: 1px solid #E8EAF0; border-radius: 16px; padding: 20px">
+            <h2 style="margin: 0 0 12px; font-size: 15px; font-weight: 700">Activity · {{p.first}}</h2>
+            <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+              <sc-for list="{{audit}}" as="a" hint-placeholder-count="3">
+                <li style="display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid #F1F2F6">
+                  <span style="{{a.dotStyle}}">{{a.actor}}</span>
+                  <div style="min-width: 0"><div style="font-size: 13.5px; color: #0F172A">{{a.text}}</div><div style="font-size: 12px; color: #64748B">{{a.t}}</div></div>
+                </li>
+              </sc-for>
+            </ol>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#4F46E5","options":["#4F46E5","#0F766E","#1D4ED8","#7C3AED"]},"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      tab: 'all', selected: 'arjun', why: {}, editing: {}, drafts: {}, done: {}, takeover: {},
+      audit: [
+        { cid: 'arjun', actor: 'AI', text: 'Drafted a reply about Saturday test drive slots', t: 'Today, 9:02 AM' },
+        { cid: 'arjun', actor: 'AI', text: 'Read WhatsApp message: “Saturday available?”', t: 'Today, 8:52 AM' },
+        { cid: 'priya', actor: 'AI', text: 'Noticed the quote was opened 3 times', t: 'Today, 8:30 AM' },
+        { cid: 'meera', actor: 'AI', text: 'Matched payment of ₹12.4L to her deal', t: 'Today, 7:45 AM' },
+        { cid: 'rahul', actor: 'You', text: 'Sent the brochure by email', t: 'Sun, 6 Dec' },
+        { cid: 'vikram', actor: 'AI', text: 'Read reply: “Please contact me after New Year”', t: 'Yesterday' },
+        { cid: 'arjun', actor: 'You', text: 'Added note: budget around ₹17L', t: 'Yesterday' }
+      ]
+    };
+  }
+  data() {
+    return {
+      actions: [
+        { id: 'a1', cid: 'arjun', kind: 'reply', kindLabel: 'Reply ready', outcome: 'Confirm Arjun’s Saturday test drive', channel: 'WhatsApp', value: '₹16.5L', amt: 16.5, conf: 94, approveLabel: 'Approve & send',
+          reason: 'He asked about Saturday twice, and the 11:30 AM slot is free.', evidence: ['Asked “Saturday available?” at 8:52 AM today', 'Viewed the automatic SUV page 4 times this week', '11:30 AM Saturday is open in the showroom calendar'],
+          draft: 'Hi Arjun, yes, the automatic is available this Saturday at 11:30 AM. Shall I book the slot for you?' },
+        { id: 'a2', cid: 'priya', kind: 'update', kindLabel: 'Deal update', outcome: 'Move Priya’s deal to Quote sent', channel: 'Email', value: '₹8.2L', amt: 8.2, conf: 88, approveLabel: 'Approve update',
+          reason: 'She opened the quote 3 times and asked about delivery dates.', evidence: ['Quote PDF opened 3 times since yesterday', 'Email asked “How soon can you deliver?”'], update: 'Qualified → Quote sent' },
+        { id: 'a3', cid: 'rahul', kind: 'reply', kindLabel: 'Follow-up ready', outcome: 'Re-engage Rahul before the deal goes cold', channel: 'Email', value: '₹11.0L', amt: 11, conf: 72, approveLabel: 'Approve & send',
+          reason: 'No reply for 6 days. Similar deals that waited past 7 days were mostly lost.', evidence: ['Last message from Rahul: 6 Dec', 'He opened the brochure but has not replied', 'Medium confidence: tone may need your touch'],
+          draft: 'Hi Rahul, just checking in. Happy to answer any questions on the brochure, or set up a quick call this week. What suits you?' },
+        { id: 'a4', cid: 'meera', kind: 'reply', kindLabel: 'Invoice ready', outcome: 'Send Meera her invoice PRF-2026-0142', channel: 'Email', value: '₹12.4L', amt: 12.4, conf: 97, approveLabel: 'Approve & send',
+          reason: 'Her payment arrived this morning and the deal is marked Won.', evidence: ['Payment of ₹12.4L received at 7:45 AM', 'GST details verified against her profile'],
+          draft: 'Hi Meera, thank you for your payment. Your invoice PRF-2026-0142 is attached. We look forward to the handover.' },
+        { id: 'a5', cid: 'vikram', kind: 'update', kindLabel: 'Pause outreach', outcome: 'Pause follow-ups to Vikram until 5 January', channel: 'WhatsApp', value: '₹9.6L', amt: 9.6, conf: 99, approveLabel: 'Approve pause',
+          reason: 'He asked us to contact him after New Year.', evidence: ['Reply yesterday: “Please contact me after New Year”'], update: 'Follow-ups paused → resume 5 Jan' }
+      ],
+      people: {
+        arjun: { name: 'Arjun Mehta', first: 'Arjun', initials: 'AM', company: 'Mehta Logistics', city: 'Chennai', avatarBg: '#E0E7FF', avatarInk: '#3730A3', stage: 2, value: '₹16.5L', last: 'Today, 8:52 AM', channel: 'WhatsApp', owner: 'Deepa R', summary: 'Ready to buy within 2 weeks. Comparing two variants; the test drive will likely decide it.' },
+        priya: { name: 'Priya Nair', first: 'Priya', initials: 'PN', company: 'Nair Interiors', city: 'Vellore', avatarBg: '#FCE7F3', avatarInk: '#9D174D', stage: 3, value: '₹8.2L', last: 'Yesterday', channel: 'Email', owner: 'Deepa R', summary: 'Keen on the quote. Delivery date is her main concern.' },
+        rahul: { name: 'Rahul Sharma', first: 'Rahul', initials: 'RS', company: 'Sharma Textiles', city: 'Trichy', avatarBg: '#FEF3C7', avatarInk: '#92400E', stage: 1, value: '₹11.0L', last: '6 days ago', channel: 'Email', owner: 'Karthick V', summary: 'Interested but quiet since the brochure. Needs a gentle nudge.' },
+        meera: { name: 'Meera Iyer', first: 'Meera', initials: 'MI', company: 'Iyer & Sons', city: 'Thanjavur', avatarBg: '#D1FAE5', avatarInk: '#065F46', stage: 4, value: '₹12.4L', last: 'Today, 7:45 AM', channel: 'Email', owner: 'Deepa R', summary: 'Paid in full. Handover and invoice are the last steps.' },
+        vikram: { name: 'Vikram Rao', first: 'Vikram', initials: 'VR', company: 'Rao Constructions', city: 'Puducherry', avatarBg: '#E0F2FE', avatarInk: '#075985', stage: 1, value: '₹9.6L', last: 'Yesterday', channel: 'WhatsApp', owner: 'Karthick V', summary: 'Will decide in January. Respect the pause to keep trust.' }
+      }
+    };
+  }
+  log(cid, text) {
+    this.setState({ audit: [{ cid, actor: 'You', text, t: 'Just now' }].concat(this.state.audit) });
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#4F46E5';
+    const { actions, people } = this.data();
+    const s = this.state;
+    const open = actions.filter((a) => !s.done[a.id]);
+    const shown = open.filter((a) => s.tab === 'all' || (s.tab === 'replies' ? a.kind === 'reply' : a.kind === 'update'));
+    const confOf = (c) => c >= 90 ? ['High', '#047857', '#ECFDF5'] : c >= 80 ? ['Good', '#1D4ED8', '#EFF6FF'] : ['Needs a look', '#B45309', '#FFFBEB'];
+    const items = shown.map((a) => {
+      const p = people[a.cid];
+      const [cl, ci, cb] = confOf(a.conf);
+      const sel = s.selected === a.cid;
+      const editing = !!s.editing[a.id];
+      return Object.assign({}, a, {
+        customer: p.name, company: p.company, initials: p.initials, avatarBg: p.avatarBg, avatarInk: p.avatarInk,
+        isReply: a.kind === 'reply', isUpdate: a.kind === 'update', handedOver: !!s.takeover[a.cid],
+        confLabel: cl, confStyle: `display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:${ci};background:${cb};padding:2px 9px;border-radius:99px`,
+        cardStyle: `background:#FFFFFF;border:1px solid ${sel ? accent : '#E8EAF0'};box-shadow:${sel ? '0 0 0 3px rgba(79,70,229,.10)' : '0 1px 2px rgba(15,23,42,.04)'};border-radius:16px;padding:18px 20px;transition:border-color 200ms,box-shadow 200ms`,
+        showWhy: !!s.why[a.id], whyLabel: s.why[a.id] ? 'Hide details' : 'Why this?',
+        editing, notEditing: !editing, editLabel: editing ? 'Done editing' : 'Edit',
+        draftText: s.drafts[a.id] ?? a.draft ?? '',
+        pick: () => this.setState({ selected: a.cid }),
+        toggleWhy: () => this.setState({ why: Object.assign({}, s.why, { [a.id]: !s.why[a.id] }), selected: a.cid }),
+        edit: () => this.setState({ editing: Object.assign({}, s.editing, { [a.id]: !editing }), selected: a.cid }),
+        onDraft: (e) => this.setState({ drafts: Object.assign({}, s.drafts, { [a.id]: e.target.value }) }),
+        approve: () => { this.setState({ done: Object.assign({}, s.done, { [a.id]: true }), selected: a.cid }); this.log(a.cid, 'Approved: ' + a.outcome + (s.drafts[a.id] ? ' (edited draft)' : '')); },
+        dismiss: () => { this.setState({ done: Object.assign({}, s.done, { [a.id]: true }), selected: a.cid }); this.log(a.cid, 'Dismissed: ' + a.outcome); }
+      });
+    });
+    const high = open.filter((a) => a.conf >= 90 && !s.takeover[a.cid]);
+    const tabs = [['all', 'All'], ['replies', 'Replies'], ['updates', 'Deal updates']].map(([id, label]) => ({
+      label, active: s.tab === id ? 'true' : 'false', pick: () => this.setState({ tab: id }),
+      style: `min-height:36px;padding:0 12px;border:0;border-radius:8px;font-size:13px;font-weight:600;background:${s.tab === id ? '#FFFFFF' : 'transparent'};color:${s.tab === id ? '#0F172A' : '#64748B'};box-shadow:${s.tab === id ? '0 1px 2px rgba(15,23,42,.08)' : 'none'}`
+    }));
+    const pr = people[s.selected];
+    const stageNames = ['Inquiry', 'Qualified', 'Test drive', 'Quote sent', 'Won'];
+    const taken = !!s.takeover[s.selected];
+    const p = Object.assign({}, pr, {
+      stageName: stageNames[pr.stage],
+      stages: stageNames.map((n, i) => ({ name: n, style: `height:6px;border-radius:99px;background:${i < pr.stage ? '#10B981' : i === pr.stage ? accent : '#E8EAF0'}` }))
+    });
+    const audit = s.audit.filter((a) => a.cid === s.selected).slice(0, 6).map((a) => Object.assign({}, a, {
+      dotStyle: `flex-shrink:0;width:34px;height:22px;border-radius:6px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;background:${a.actor === 'AI' ? '#EEF0FF' : '#F1F5F9'};color:${a.actor === 'AI' ? '#3730A3' : '#334155'}`
+    }));
+    const doneCount = actions.length - open.length;
+    return {
+      accent, items, tabs, p, audit,
+      isEmpty: items.length === 0, remaining: open.length, minutes: Math.max(1, open.length), doneCount,
+      progressPct: Math.round((doneCount / actions.length) * 100) + '%',
+      atStake: open.reduce((t, a) => t + a.amt, 0).toFixed(1) + 'L',
+      replyCount: open.filter((a) => a.kind === 'reply').length,
+      hasHigh: high.length > 0, highCount: high.length,
+      approveHigh: () => {
+        const done = Object.assign({}, s.done);
+        high.forEach((a) => { done[a.id] = true; });
+        this.setState({ done, audit: high.map((a) => ({ cid: a.cid, actor: 'You', text: 'Approved: ' + a.outcome, t: 'Just now' })).concat(s.audit) });
+      },
+      isTakenOver: taken, notTakenOver: !taken,
+      takeoverBox: `border-radius:16px;padding:18px 20px;border:1px solid ${taken ? '#FED7AA' : '#E8EAF0'};background:${taken ? '#FFF7ED' : '#FFFFFF'}`,
+      toggleTakeover: () => {
+        this.setState({ takeover: Object.assign({}, s.takeover, { [s.selected]: !taken }) });
+        this.log(s.selected, taken ? 'Handed the conversation back to AI' : 'Took over the conversation (AI paused 2 hours)');
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

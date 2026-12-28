@@ -1,0 +1,31 @@
+# Profibuis — single-container deployment with a persistent SQLite WAL volume.
+# Usage (from the project root):
+#   docker compose -f deploy/docker-compose.slim.yml up -d --build
+# Put Caddy (deploy/Caddyfile) or Cloudflare in front for HTTPS on your .com.
+services:
+  profibuis:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ENV: production
+      PORT: "7860"
+      CUSTOM_DOMAIN: ${CUSTOM_DOMAIN:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      VALUEOS_JWT_SECRET: ${VALUEOS_JWT_SECRET:-}
+      VALUEOS_ADMIN_EMAIL: ${VALUEOS_ADMIN_EMAIL:-ashwin@valueos.ai}
+      VALUEOS_ADMIN_PASSWORD: ${VALUEOS_ADMIN_PASSWORD:-}
+      PROFIBUIS_BACKUP_SECRET: ${PROFIBUIS_BACKUP_SECRET:-}
+      HF_API_TOKEN: ${HF_API_TOKEN:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    ports:
+      - "127.0.0.1:8000:7860"
+    volumes:
+      - profibuis-data:/app/data
+
+volumes:
+  profibuis-data:

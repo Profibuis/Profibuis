@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/tsconfig.tsbuildinfo
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/.jwt_secret
+data/.admin_initial_password
+data/backups/
+logs/

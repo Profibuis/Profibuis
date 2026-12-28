@@ -1,0 +1,30 @@
+runtime: python312
+
+handlers:
+  - url: /
+    static_files: index.html
+    upload: index.html
+
+  - url: /assets/(.*)
+    static_files: assets/\1
+    upload: assets/(.*)
+
+  - url: /(.*\.html)
+    static_files: \1
+    upload: .*\.html
+
+  - url: /platform
+    static_files: platform.html
+    upload: platform.html
+
+  - url: /demo
+    static_files: demo.html
+    upload: demo.html
+
+  - url: /strategy
+    static_files: strategy.html
+    upload: strategy.html
+
+  - url: /about
+    static_files: about.html
+    upload: about.html

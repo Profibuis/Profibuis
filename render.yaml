@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: profibuis
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: profibuis-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: ENV
+        value: production
+      - key: RUNTIME_MODE
+        value: native_lite
+      - key: PROFIBUIS_BRAND_NAME
+        value: Profibuis
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: PROFIBUIS_BACKUP_SECRET
+        generateValue: true
+      # Set these in the Render dashboard (never committed):
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: HF_API_TOKEN
+        sync: false
+      # One-step custom domain binding once you own your .com (e.g. profibuis.com):
+      - key: CUSTOM_DOMAIN
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false

@@ -1,0 +1,101 @@
+# Profibuis — Deployment Guide
+
+One container serves everything: the Next.js static site, the FastAPI API, SQLite WAL, and **Profibuis Teri™**.
+The same `Dockerfile` runs on Render, Hugging Face Spaces, and any VPS. It boots with `ENV=production`, which:
+
+- serves no `/docs`, `/redoc` or `/openapi.json` (they return 404)
+- replaces every development secret and demo password with generated values (stored in `data/`, mode 0600)
+- ignores client-supplied rate-limit headers and reads real client IPs from the proxy (`--proxy-headers`)
+- keeps OWASP headers (CSP, HSTS, X-Frame-Options), rate limiting and Aegis™ input protection active
+
+> **Data persistence — read this first.** Free hosting tiers have *ephemeral* disks. On Render Free and on
+> Hugging Face CPU Basic, the SQLite database resets whenever the service restarts, redeploys or (Render) spins
+> down after 15 idle minutes. Use the free tiers for demos and pilots. For real customer data, use a VPS (Option 3)
+> or a paid plan with a persistent disk mounted at `/app/data`.
+
+---
+
+## Option 1: Render (Blueprint, free demo)
+
+1. Push this folder to a GitHub repository.
+2. In Render: **New + → Blueprint**, then pick the repo. `render.yaml` is detected automatically.
+3. When prompted, set `VALUEOS_ADMIN_EMAIL` and `VALUEOS_ADMIN_PASSWORD` (your login), and optionally `HF_API_TOKEN`.
+   Render generates `VALUEOS_JWT_SECRET` and `PROFIBUIS_BACKUP_SECRET` for you.
+4. Click **Apply**. Your site is live at `https://profibuis.onrender.com` (or the name Render assigns) in a few minutes.
+
+To keep data, upgrade the service to a paid instance and add a disk: **Settings → Disks → mount path `/app/data`**.
+
+## Option 2: Hugging Face Spaces (Docker)
+
+Docker Spaces currently require a Hugging Face PRO (paid) account to create.
+
+1. Create a new Space, choose **Docker**, name it `profibuis`.
+2. Push this folder. `README.md` already carries the required header (`sdk: docker`, `app_port: 7860`).
+3. Under **Settings → Variables and secrets** add `VALUEOS_ADMIN_EMAIL`, `VALUEOS_ADMIN_PASSWORD`,
+   `VALUEOS_JWT_SECRET` (any long random string) and optionally `HF_TOKEN` for Qwen.
+4. Live at `https://<username>-profibuis.hf.space` after the build. Attach a storage volume at `/app/data` to keep data.
+
+## Option 3: Your own VPS (persistent, recommended for real customers)
+
+Any Ubuntu 22.04/24.04 server with 1 GB+ RAM:
+
+```bash
+sudo mkdir -p /opt/profibuis && sudo cp -r . /opt/profibuis
+sudo DOMAIN=profibuis.duckdns.org bash /opt/profibuis/deploy/setup_vps.sh   # free hostname now
+```
+
+The script installs Python, Node 20 and Caddy, builds the frontend, writes `/opt/profibuis/.env` with fresh secrets,
+starts a hardened systemd service, configures automatic HTTPS, and schedules the nightly encrypted backup and token
+watchdog. It prints your initial admin password at the end.
+
+Prefer Docker? `docker compose -f deploy/docker-compose.slim.yml up -d --build` (data lives in a named volume).
+
+---
+
+## Binding your `.com` (one step once you buy it)
+
+Set **one** environment variable, `CUSTOM_DOMAIN=profibuis.com`, on whichever host you use. CORS and the
+Content-Security-Policy automatically allow `https://profibuis.com` and `https://www.profibuis.com`.
+
+Then point DNS at the host:
+
+| Host | Where to add the domain | DNS records at your registrar |
+| --- | --- | --- |
+| Render | Service → Settings → Custom Domains (add both `profibuis.com` and `www.profibuis.com`) | The `A`/`ALIAS` and `CNAME` values Render shows |
+| VPS | Re-run `sudo DOMAIN=profibuis.com bash deploy/setup_vps.sh` | `A` record for `@` and `www` → your server IP |
+| Hugging Face | Put Cloudflare in front of the Space URL | Cloudflare proxied `CNAME` |
+
+HTTPS certificates are issued automatically.
+
+---
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `ENV=production` | Production lockdown (already set in `Dockerfile` and `render.yaml`) |
+| `VALUEOS_ADMIN_EMAIL` / `VALUEOS_ADMIN_PASSWORD` | Owner login. If the password is unset, one is generated and written to `data/.admin_initial_password` |
+| `VALUEOS_JWT_SECRET` | Session signing key. Generated and persisted in `data/.jwt_secret` if unset |
+| `PROFIBUIS_BACKUP_SECRET` | Encryption key for `scripts/backup_and_watchdog.py` backups |
+| `CUSTOM_DOMAIN` | Your `.com`, for CORS/CSP |
+| `HF_API_TOKEN` (or `HF_TOKEN`) | Free Qwen 2.5 open-weights tiers via Hugging Face's OpenAI-compatible router |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `CEREBRAS_API_KEY`, `OPENROUTER_API_KEY` | Optional extra providers in the failover circuit breaker |
+| `WHATSAPP_WEBHOOK_SECRET`, `RAZORPAY_*`, `STRIPE_*` | Integrations; signed webhooks only verify once their secret is set |
+
+Without any LLM key, Profibuis runs on its deterministic grounded engine at ₹0.
+
+## Verify a deployment
+
+```bash
+curl https://YOUR-HOST/health            # {"status":"ok", "environment":"production", ...}
+curl -o /dev/null -w '%{http_code}\n' https://YOUR-HOST/docs   # 404
+```
+
+## Local development
+
+```bash
+python -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
+cd frontend && npm ci && npm run build && cd ..
+.venv/bin/uvicorn backend.app.main:app --port 8000     # docs at http://127.0.0.1:8000/docs in development
+.venv/bin/python -m pytest backend/tests -v
+```
