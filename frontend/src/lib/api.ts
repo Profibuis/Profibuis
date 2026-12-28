@@ -1,11 +1,15 @@
 export function getApiBase(): string {
+  const configured = (process.env.NEXT_PUBLIC_API_BASE || '').trim().replace(/\/+$/, '');
+  if (configured) {
+    return configured;
+  }
   if (typeof window !== 'undefined') {
     if (window.location.port === '3000') {
       return 'http://127.0.0.1:8000';
     }
     return '';
   }
-  return process.env.NEXT_PUBLIC_API_BASE || 'http://127.0.0.1:8000';
+  return 'http://127.0.0.1:8000';
 }
 
 export async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
@@ -21,6 +25,7 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     }
   }
   const res = await fetch(`${base}${path}`, {
+    credentials: 'include',
     ...options,
     headers,
   });
