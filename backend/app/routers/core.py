@@ -260,6 +260,23 @@ def login(body: LoginRequest, request: Request, response: Response) -> Dict[str,
     }
     access_token = create_access_token(claims, expires_seconds=900)
     refresh_token = create_refresh_token(claims, expires_seconds=604800)
+    refresh_claims = decode_access_token(refresh_token, expected_type="refresh")
+    if not refresh_claims or not refresh_claims.get("jti"):
+        raise HTTPException(status_code=500, detail="Unable to establish refresh session.")
+    with db_session() as conn:
+        conn.execute(
+            """
+            INSERT INTO refresh_token_sessions (jti, user_id, workspace_id, expires_at, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                refresh_claims["jti"],
+                user["id"],
+                user["workspace_id"],
+                int(refresh_claims["exp"]),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
     csrf_token = uuid.uuid4().hex
     is_https = request.url.scheme == "https"
 
@@ -311,18 +328,58 @@ def refresh_auth(
 ) -> Dict[str, Any]:
     if not valueos_refresh:
         raise HTTPException(status_code=401, detail="Missing refresh token")
-    payload = decode_access_token(valueos_refresh)
-    if not payload or payload.get("typ") != "refresh":
+    payload = decode_access_token(valueos_refresh, expected_type="refresh")
+    required = ("sub", "workspace_id", "role", "jti", "exp")
+    if not payload or any(not payload.get(key) for key in required):
         raise HTTPException(status_code=401, detail="Invalid refresh token")
     claims = {
         "sub": payload["sub"],
         "workspace_id": payload["workspace_id"],
         "role": payload["role"],
-        "full_name": payload["full_name"],
+        "full_name": payload.get("full_name", ""),
         "email": payload.get("email", ""),
     }
     new_access = create_access_token(claims, expires_seconds=900)
     new_refresh = create_refresh_token(claims, expires_seconds=604800)
+    next_payload = decode_access_token(new_refresh, expected_type="refresh")
+    if not next_payload or not next_payload.get("jti"):
+        raise HTTPException(status_code=500, detail="Unable to rotate refresh session.")
+
+    # Serialize rotation so concurrent refresh requests cannot both consume one token.
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    with db_session() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        session = conn.execute(
+            """
+            SELECT jti FROM refresh_token_sessions
+            WHERE jti = ? AND user_id = ? AND workspace_id = ?
+              AND expires_at > ? AND consumed_at IS NULL
+            """,
+            (payload["jti"], payload["sub"], payload["workspace_id"], int(now.timestamp())),
+        ).fetchone()
+        if not session:
+            raise HTTPException(status_code=401, detail="Refresh token has expired, been used, or been revoked.")
+        consumed = conn.execute(
+            "UPDATE refresh_token_sessions SET consumed_at = ? WHERE jti = ? AND consumed_at IS NULL",
+            (now_iso, payload["jti"]),
+        )
+        if consumed.rowcount != 1:
+            raise HTTPException(status_code=401, detail="Refresh token has already been used.")
+        conn.execute(
+            """
+            INSERT INTO refresh_token_sessions (jti, user_id, workspace_id, expires_at, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                next_payload["jti"],
+                claims["sub"],
+                claims["workspace_id"],
+                int(next_payload["exp"]),
+                now_iso,
+            ),
+        )
+
     is_https = request.url.scheme == "https"
     response.set_cookie("valueos_access", new_access, httponly=True, secure=is_https, samesite="strict", max_age=900)
     response.set_cookie("valueos_refresh", new_refresh, httponly=True, secure=is_https, samesite="strict", max_age=604800)
@@ -330,7 +387,18 @@ def refresh_auth(
 
 
 @router.post("/auth/logout")
-def logout(response: Response) -> Dict[str, str]:
+def logout(
+    response: Response,
+    valueos_refresh: Optional[str] = Cookie(default=None),
+) -> Dict[str, str]:
+    if valueos_refresh:
+        payload = decode_access_token(valueos_refresh, expected_type="refresh")
+        if payload and payload.get("jti"):
+            with db_session() as conn:
+                conn.execute(
+                    "UPDATE refresh_token_sessions SET consumed_at = ? WHERE jti = ? AND consumed_at IS NULL",
+                    (datetime.now(timezone.utc).isoformat(), payload["jti"]),
+                )
     response.delete_cookie("valueos_access")
     response.delete_cookie("valueos_refresh")
     response.delete_cookie("valueos_csrf")
