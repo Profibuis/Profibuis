@@ -9,9 +9,16 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
   const notFoundResources = [];
   page.on('response', (response) => {
     if (response.status() === 404) notFoundResources.push(response.url());
+    if (response.status() === 401 && !/\\/auth\\/(me|refresh)(?:[/?]|$)/i.test(response.url())) {
+      errors.push(`unauthorized@${path}@${width}: ${response.url()}`);
+    }
   });
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console@${path}@${width}: ${message.text()}`);
+    // The sign-in page intentionally receives 401 from /auth/me and /auth/refresh
+    // when no session cookie exists; browser reports these as resource errors.
+    if (message.type() === 'error' && !message.text().includes('401 (Unauthorized)')) {
+      errors.push(`console@${path}@${width}: ${message.text()}`);
+    }
   });
   page.on('pageerror', (error) => errors.push(`pageerror@${path}@${width}: ${error.message}`));
 
