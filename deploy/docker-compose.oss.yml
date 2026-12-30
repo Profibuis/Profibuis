@@ -20,6 +20,8 @@ services:
       PORT: "7860"
       CUSTOM_DOMAIN: ${CUSTOM_DOMAIN:-profibuis.com}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://profibuis.com}
+      # Trust the Docker bridge network for Caddy's forwarded HTTPS scheme.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
       DATABASE_PATH: /app/data/profibuis.db
       VALUEOS_JWT_SECRET: ${VALUEOS_JWT_SECRET:?Set VALUEOS_JWT_SECRET}
       VALUEOS_ADMIN_EMAIL: ${VALUEOS_ADMIN_EMAIL:-support@profibuis.com}
