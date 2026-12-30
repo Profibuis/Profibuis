@@ -230,8 +230,11 @@ def _is_weak_secret(value: str, minimum_length: int) -> bool:
         len(candidate) < minimum_length
         or lowered in _DEV_SECRETS
         or lowered in _DEV_PASSWORDS
+        or len(set(candidate)) < 8
         or "change_me" in lowered
+        or "change-me" in lowered
         or "changeme" in lowered
+        or "example" in lowered
         or lowered.startswith("replace")
         or lowered.startswith("your_")
     )
