@@ -65,30 +65,6 @@ class ComposeDraftRequest(BaseModel):
     channel: str = Field(default="email", max_length=32)
 
 
-def _ensure_lead_audit_table(conn: Any) -> None:
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS lead_audit_history (
-            id TEXT PRIMARY KEY,
-            workspace_id TEXT NOT NULL,
-            lead_id TEXT NOT NULL,
-            field_name TEXT NOT NULL,
-            old_value TEXT,
-            new_value TEXT,
-            actor_name TEXT NOT NULL,
-            changed_at TEXT NOT NULL
-        )
-        """
-    )
-
-    conn.execute(
-        "CREATE INDEX IF NOT EXISTS idx_lead_audit_ws_changed ON lead_audit_history (workspace_id, changed_at DESC, id DESC)"
-    )
-    conn.execute(
-        "CREATE INDEX IF NOT EXISTS idx_lead_audit_ws_lead ON lead_audit_history (workspace_id, lead_id, changed_at DESC, id DESC)"
-    )
-
-
 class DealQuotePreviewRequest(BaseModel):
     discount_percent: float = Field(default=0.0, ge=0.0, le=100.0)
     currency: str = Field(default="INR", min_length=3, max_length=3)
@@ -474,7 +450,7 @@ def patch_lead_inline(
             "UPDATE leads SET stage = ?, estimated_value = ?, assigned_owner = ?, notes = ?, updated_at = ? WHERE id = ? AND workspace_id = ?",
             (stage, est, owner, notes, now, lead_id, user["workspace_id"]),
         )
-        _ensure_lead_audit_table(conn)
+
         actor = str(user.get("full_name") or user.get("sub") or "Workspace Owner")
         for field_name, old_val, new_val in (
             ("stage", row["stage"], stage),
@@ -560,7 +536,7 @@ def list_workspace_audit_logs(
             raise HTTPException(status_code=400, detail="Invalid audit cursor.")
 
     with db_session() as conn:
-        _ensure_lead_audit_table(conn)
+
         if cursor_time is None:
             rows = conn.execute(
                 """
@@ -618,7 +594,7 @@ def reveal_lead_contact(
         assigned_owner = str(row["assigned_owner"] or "").strip().casefold()
         if role not in {"owner", "admin"} and assigned_owner != actor.strip().casefold():
             raise HTTPException(status_code=403, detail="Only the assigned rep or a workspace owner can reveal this contact.")
-        _ensure_lead_audit_table(conn)
+
         conn.execute(
             """
             INSERT INTO lead_audit_history (
@@ -655,7 +631,7 @@ def get_lead_audit_history(
     """Returns tenant-isolated field-level before -> after audit trail for a lead."""
     user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
     with db_session() as conn:
-        _ensure_lead_audit_table(conn)
+
         row = conn.execute(
             "SELECT id FROM leads WHERE id = ? AND workspace_id = ?",
             (lead_id, user["workspace_id"]),
