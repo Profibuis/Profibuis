@@ -453,6 +453,22 @@ CREATE TABLE IF NOT EXISTS processed_webhook_events (
     processed_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS lead_audit_history (
+    id TEXT PRIMARY KEY,
+    workspace_id TEXT NOT NULL,
+    lead_id TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    actor_name TEXT NOT NULL,
+    changed_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_lead_audit_ws_changed
+    ON lead_audit_history (workspace_id, changed_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_lead_audit_ws_lead
+    ON lead_audit_history (workspace_id, lead_id, changed_at DESC, id DESC);
+
 CREATE INDEX IF NOT EXISTS idx_leads_ws_stage ON leads (workspace_id, stage);
 CREATE INDEX IF NOT EXISTS idx_leads_ws_created ON leads (workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_ws_updated ON leads (workspace_id, updated_at DESC, id DESC);
