@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Activity, BarChart3, Bot, Briefcase, Building2, CalendarDays, CheckCircle2, Columns3, History, LayoutDashboard, LineChart, Megaphone, Palette, Search, Settings2, ShieldCheck, Sparkles, Target, Users, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { Navbar } from '@/components/Navbar';
 import { apiFetch, formatMoney } from '@/lib/api';
@@ -14,6 +15,27 @@ const AGENTS = [
   {name:'Scout',role:'Lead discovery',task:'Explain what makes a prospect a good fit for a B2B solar company.',detail:'Organizes prospect signals and evidence.'},
   {name:'Aegis Guard',role:'Security and privacy',task:'Explain why a sales representative sees a masked phone number.',detail:'Supports privacy controls and auditable access.'},
 ];
+const WORKSPACE_MODULES = [
+  {name:'Command Centre',detail:'Daily priorities, pipeline signals and work that needs attention.',icon:LayoutDashboard,group:'Workspace'},
+  {name:'AI Autopilot',detail:'Prepare governed objectives and action plans for your team.',icon:Sparkles,group:'Workspace'},
+  {name:'Lead Discovery',detail:'Organize prospect research and source-attributed evidence.',icon:Search,group:'Revenue CRM'},
+  {name:'Lead Intelligence',detail:'Review qualification signals and next-step context.',icon:Target,group:'Revenue CRM'},
+  {name:'Leads & Contacts',detail:'Manage customer records with controlled contact visibility.',icon:Users,group:'Revenue CRM'},
+  {name:'Companies',detail:'Keep account details and related customer activity together.',icon:Building2,group:'Revenue CRM'},
+  {name:'Sales Pipeline',detail:'Track deal stages, values and movement across the team.',icon:Columns3,group:'Revenue CRM'},
+  {name:'Opportunities',detail:'Follow commercial cases, forecasts and evidence.',icon:Briefcase,group:'Revenue CRM'},
+  {name:'Approvals Gate',detail:'Review sensitive drafts and decisions before release.',icon:ShieldCheck,group:'Operations'},
+  {name:'Campaigns & QR',detail:'Prepare customer campaigns and downloadable QR materials.',icon:Megaphone,group:'Operations'},
+  {name:'Workflow Studio',detail:'Coordinate repeatable team workflows and governed actions.',icon:Workflow,group:'Operations'},
+  {name:'AI Agents',detail:'Explore specialist agents and the tasks they support.',icon:Bot,group:'Operations'},
+  {name:'Tasks & Calendar',detail:'Organize follow-ups, assignments and booking links.',icon:CalendarDays,group:'Operations'},
+  {name:'Business Intelligence',detail:'Review operational signals and decision-support summaries.',icon:Activity,group:'Insights & Admin'},
+  {name:'Analytics & Reports',detail:'Explore workspace performance and available reports.',icon:BarChart3,group:'Insights & Admin'},
+  {name:'Audit Trail',detail:'Trace important changes and sensitive access events.',icon:History,group:'Insights & Admin'},
+  {name:'Sector Blueprint',detail:'Adapt CRM stages and fields to the way your business works.',icon:Palette,group:'Insights & Admin'},
+  {name:'Integrations & Settings',detail:'Manage available connections and workspace controls.',icon:Settings2,group:'Insights & Admin'},
+];
+
 const FALLBACK_PLANS = [
   {name:'Basic',price:599,description:'Small teams getting organized'},
   {name:'Growth',price:999,description:'Growing teams and follow-ups'},
@@ -175,6 +197,29 @@ export function AgenticLanding() {
           <div><span>02</span><b>Understand</b><p>Industry rules shape fields, stages and next steps.</p></div>
           <div><span>03</span><b>Prepare</b><p>Agents draft replies and organize the relevant context.</p></div>
           <div><span>04</span><b>Approve</b><p>People review, edit, approve or reject important actions.</p></div>
+        </div>
+      </section>
+
+      <section className={styles.moduleSection} id="modules" aria-labelledby="modules-title">
+        <div className={styles.sectionIntro}>
+          <span className={styles.eyebrow}>ONE CONNECTED WORKSPACE</span>
+          <h2 id="modules-title">The tools your customer team uses, working together.</h2>
+          <p>Move from customer capture to follow-up, pipeline, approvals and reporting without jumping between disconnected tools.</p>
+        </div>
+        <div className={styles.moduleGrid}>
+          {WORKSPACE_MODULES.map((module,index)=>{
+            const Icon = module.icon;
+            return <article className={styles.moduleCard} key={module.name}>
+              <div className={styles.moduleCardTop}><span className={styles.moduleIcon}><Icon size={18} strokeWidth={1.8}/></span><span className={styles.moduleIndex}>{String(index+1).padStart(2,'0')}</span></div>
+              <b>{module.name}</b>
+              <p>{module.detail}</p>
+              <span className={styles.moduleGroup}>{module.group}</span>
+            </article>;
+          })}
+        </div>
+        <div className={styles.moduleFooter}>
+          <span><CheckCircle2 size={15}/> One workspace · Role-aware access · Human approval gates</span>
+          <Link href="/dashboard/" className={styles.primaryCta}>Explore the workspace <span>↗</span></Link>
         </div>
       </section>
 
