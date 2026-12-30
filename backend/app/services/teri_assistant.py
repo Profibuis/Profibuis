@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional
 
 from backend.core.brand import get_brand_config
 from ..agents.registry import ALL_AGENTS
-from ..config import FOUNDERS, PRICING_TIERS, SUPPORTED_CURRENCIES
+from ..config import FOUNDERS, INTERNAL_TRIAL_TIER, PRICING_TIERS, SUPPORTED_CURRENCIES
 from ..db import db_session
 from ..llm_router import router_singleton
 from ..security import sanitize_brand_safe, sanitize_html_xss
@@ -103,7 +103,10 @@ def _format_pricing_summary(currency: str) -> str:
     parts = []
     for t in PRICING_TIERS:
         price = t["prices"].get(curr, t["prices"]["USD"])  # type: ignore[index]
-        parts.append(f"{t['name']}: {sym}{price:,}")
+        if t.get("billing_cycle") == "custom":
+            parts.append(f"{t['name']}: Custom quote")
+        else:
+            parts.append(f"{t['name']}: {sym}{price:,}")
     return " | ".join(parts)
 
 
@@ -116,33 +119,42 @@ def _recommend_tier_for_team(clean_msg: str, currency: str, brand: Any) -> Optio
         return None
 
     def _price(idx: int) -> str:
-        t = PRICING_TIERS[idx]
-        p = t["prices"].get(curr, t["prices"]["USD"])  # type: ignore[index]
-        return f"{t['name']} ({sym}{p:,}/mo)"
+        tier = PRICING_TIERS[idx]
+        if tier.get("billing_cycle") == "custom":
+            return "Enterprise (Custom quote)"
+        price = tier["prices"].get(curr, tier["prices"]["USD"])  # type: ignore[index]
+        return f"{tier['name']} ({sym}{price:,}/mo)"
+
+    pilot_price = INTERNAL_TRIAL_TIER["prices"].get(curr, INTERNAL_TRIAL_TIER["prices"]["USD"])
+    pilot_label = f"14-day Pilot Trial ({sym}{pilot_price:,})"
 
     if m:
         count = int(m.group(1))
         if count <= 3:
-            rec = _price(1)
-            reason = f"covers up to 3 users cleanly with zero per-seat surcharges"
+            rec = _price(0)
+            reason = "covers up to 3 users with zero per-seat surcharges"
         elif count <= 8:
-            rec = _price(2)
-            reason = f"covers up to 8 users with full 16-module automation"
+            rec = _price(1)
+            reason = "covers up to 8 users with the Growth plan"
         elif count <= 20:
+            rec = _price(2)
+            reason = "covers up to 20 users with the Professional plan"
+        elif count <= 50:
             rec = _price(3)
-            reason = f"covers up to 20 users plus priority orchestration & OLAP BI"
+            reason = "covers up to 50 users with the Business plan"
         else:
             rec = _price(4)
-            reason = f"gives unlimited users, SSO/SAML, and full enterprise scale"
+            reason = "needs a custom Enterprise user allowance and deployment scope"
         return (
             f"Decision Recommendation for {count} users: choose **{rec}** — it {reason}. "
-            f"You can start with the { _price(0) } first; 100% of your pilot fee is credited when you upgrade, with {brand.invoice_prefix} GST/VAT invoicing."
+            f"You can start with the {pilot_label}; the pilot fee is credited when you upgrade, with {brand.invoice_prefix} GST/VAT invoicing."
         )
 
-        return (
-            f"Plan Decision Guide ({curr}, Flat Tier Pricing — No Per-User Tax): Start with {_price(0)} (100% credited on upgrade), "
-            f"pick {_price(1)} for up to 3 users, {_price(2)} for up to 8 users, {_price(3)} for up to 20 users, or {_price(4)} for Unlimited Users."
-        )
+    return (
+        f"Plan Decision Guide ({curr}, Flat Workspace Pricing): Start with the {pilot_label} (credited on upgrade), "
+        f"then choose {_price(0)} for up to 3 users, {_price(1)} for up to 8 users, "
+        f"{_price(2)} for up to 20 users, {_price(3)} for up to 50 users, or {_price(4)} for custom Enterprise scale."
+    )
 
 
 def _lookup_learned_memory(
@@ -552,7 +564,7 @@ def ask_teri(
             matched_labels.append("Fixed Pricing Policy")
         elif has_price:
             segments.append(
-                f"Flat Tier Pricing — No Per-User Tax ({curr}): {_format_pricing_summary(curr)} (with Unlimited Users on Ultra Pro). "
+                f"Flat Tier Pricing — No Per-User Tax ({curr}): {_format_pricing_summary(curr)} (with custom Enterprise sizing). "
                 f"Every plan generates {brand.invoice_prefix} GST/VAT PDF invoices and exports cleanly to Tally, QuickBooks, and Xero."
             )
             matched_labels.append("Global Pricing & Billing")
