@@ -94,6 +94,18 @@ export function AgenticWorkspace() {
   const [blueprintPreview, setBlueprintPreview] = useState<Row | null>(null);
   const [blueprintInput, setBlueprintInput] = useState('');
   const [selectedLead, setSelectedLead] = useState<Row | null>(null);
+  const [showLeadForm, setShowLeadForm] = useState(false);
+  const [leadDraft, setLeadDraft] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    company: '',
+    stage: 'New Inquiry',
+    estimated_value: '150000',
+    currency: 'INR',
+    source_channel: 'Website',
+    notes: '',
+  });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState('');
@@ -360,6 +372,61 @@ export function AgenticWorkspace() {
     }
   };
 
+  const createLead = async () => {
+    const name = leadDraft.name.trim();
+    if (!name) {
+      setBanner('Enter the lead name before saving.');
+      return;
+    }
+    const estimatedValue = Number(leadDraft.estimated_value);
+    if (!Number.isFinite(estimatedValue) || estimatedValue < 0) {
+      setBanner('Enter a valid non-negative estimated value.');
+      return;
+    }
+
+    setBusy(true);
+    setBanner('');
+    try {
+      await apiFetch('/api/v1/leads', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          email: leadDraft.email.trim(),
+          phone: leadDraft.phone.trim(),
+          company: leadDraft.company.trim(),
+          stage: leadDraft.stage || 'New Inquiry',
+          estimated_value: estimatedValue,
+          currency: leadDraft.currency,
+          source_channel: leadDraft.source_channel,
+          sector_key: blueprint?.sector_key || 'dealership',
+          language: 'en',
+          notes: leadDraft.notes.trim(),
+        }),
+      });
+      setLeadDraft({
+        name: '',
+        email: '',
+        phone: '',
+        company: '',
+        stage: 'New Inquiry',
+        estimated_value: '150000',
+        currency: 'INR',
+        source_channel: 'Website',
+        notes: '',
+      });
+      setShowLeadForm(false);
+      setSelectedLead(null);
+      setOffset(0);
+      setDealOffset(0);
+      await loadData(0, search, 0);
+      setBanner('Lead created in this workspace.');
+    } catch (error) {
+      setBanner(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const moveDeal = (deal: Row, stage: string) => {
     if (!stage || stage === deal.stage) return;
     void runAction(
@@ -565,6 +632,7 @@ export function AgenticWorkspace() {
         <div className={styles.commandPanelHead}><div><span className={styles.eyebrow}>SAFE AUTOMATION</span><h2>What needs attention</h2></div></div>
         <div className={styles.commandActions}>
           <button onClick={() => openView('approvals')}><b>{pendingCount.toLocaleString()}</b><span>Items awaiting human review</span><i>Review approvals →</i></button>
+          <button onClick={() => { openView('leads'); setShowLeadForm(true); }}><b>+ New lead</b><span>Add a customer record to this workspace</span><i>Create a lead →</i></button>
           <button onClick={() => openView('autopilot')}><b>AI Autopilot</b><span>Prepare governed objectives and action plans</span><i>Open Autopilot →</i></button>
           <button onClick={() => openView('audit')}><b>Audit Trail</b><span>Review traceable changes in this workspace</span><i>Open audit trail →</i></button>
         </div>
@@ -652,7 +720,25 @@ export function AgenticWorkspace() {
 
   const leadsView = (
     <div className={styles.view}>
-      <div className={styles.viewHead}><div><span className={styles.eyebrow}>CUSTOMER RELATIONSHIPS</span><h1>Leads</h1><p>Server-masked PII and paginated records.</p></div></div>
+      <div className={styles.viewHead}>
+        <div><span className={styles.eyebrow}>CUSTOMER RELATIONSHIPS</span><h1>Leads</h1><p>Server-masked PII and paginated records.</p></div>
+        <button className={styles.primary} onClick={() => setShowLeadForm((visible) => !visible)}>{showLeadForm ? 'Close form' : '+ New Lead'}</button>
+      </div>
+      {showLeadForm && <form className={styles.leadCreateForm} onSubmit={(event) => { event.preventDefault(); void createLead(); }}>
+        <div className={styles.leadCreateHeading}><div><b>Create a lead</b><span>New records are saved to this workspace.</span></div><span className={styles.eyebrow}>CUSTOMER RECORD</span></div>
+        <div className={styles.leadCreateGrid}>
+          <label>Lead name *<input required maxLength={140} value={leadDraft.name} onChange={(event) => setLeadDraft((old) => ({...old,name:event.target.value}))} placeholder="Full name" /></label>
+          <label>Company<input maxLength={160} value={leadDraft.company} onChange={(event) => setLeadDraft((old) => ({...old,company:event.target.value}))} placeholder="Company name" /></label>
+          <label>Email<input type="email" maxLength={160} value={leadDraft.email} onChange={(event) => setLeadDraft((old) => ({...old,email:event.target.value}))} placeholder="name@company.com" /></label>
+          <label>Phone<input type="tel" maxLength={40} value={leadDraft.phone} onChange={(event) => setLeadDraft((old) => ({...old,phone:event.target.value}))} placeholder="+91…" /></label>
+          <label>Pipeline stage<select value={leadDraft.stage} onChange={(event) => setLeadDraft((old) => ({...old,stage:event.target.value}))}>{Array.from(new Set([leadDraft.stage,...stages])).map((stage) => <option key={stage} value={stage}>{stage}</option>)}</select></label>
+          <label>Source<select value={leadDraft.source_channel} onChange={(event) => setLeadDraft((old) => ({...old,source_channel:event.target.value}))}>{['Website','WhatsApp','Referral','Phone','Manual'].map((source) => <option key={source} value={source}>{source}</option>)}</select></label>
+          <label>Estimated value<input type="number" min="0" step="0.01" value={leadDraft.estimated_value} onChange={(event) => setLeadDraft((old) => ({...old,estimated_value:event.target.value}))} /></label>
+          <label>Currency<select value={leadDraft.currency} onChange={(event) => setLeadDraft((old) => ({...old,currency:event.target.value}))}>{['INR','USD','EUR','GBP','AED'].map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select></label>
+          <label className={styles.leadNotes}>Notes<textarea maxLength={2000} rows={3} value={leadDraft.notes} onChange={(event) => setLeadDraft((old) => ({...old,notes:event.target.value}))} placeholder="Context, needs or next step…" /></label>
+        </div>
+        <div className={styles.leadFormActions}><span>Contact information is protected by workspace access controls.</span><button className={styles.primary} type="submit" disabled={busy || !leadDraft.name.trim()}>{busy ? 'Saving…' : 'Save lead'}</button></div>
+      </form>}
       <div className={styles.searchRow}><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search leads, company or email" /><button className={styles.primary} onClick={() => {setOffset(0);setDealOffset(0);void loadData(0,search,0);}}>Search</button></div>
       <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Contact</th><th>Company</th><th>Stage</th><th>Value</th><th>Contact info</th></tr></thead><tbody>
         {leads.map((lead) => <tr key={lead.id} onClick={() => setSelectedLead(lead)}><td><b>{lead.name}</b><small>{lead.source_channel || 'Website'}</small></td><td>{lead.company || '—'}</td><td><span className={styles.status}>{lead.stage}</span></td><td>{formatMoney(Number(lead.estimated_value || 0),lead.currency || 'INR')}</td><td>{lead.pii_masked ? <div className={styles.contact}><span>{lead.phone || '••••••'}<small>{lead.email || '••••••'}</small></span><button className={styles.linkButton} disabled={busy} onClick={(event) => {event.stopPropagation();void revealContact(lead);}}>Reveal Contact</button></div> : <span>{lead.phone || '—'}<small>{lead.email || '—'}</small></span>}</td></tr>)}
