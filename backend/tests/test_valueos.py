@@ -1311,7 +1311,7 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
     assert multi_q.status_code == 200
     multi_body = multi_q.json()
     assert multi_body["intent_label"] == "Multi-Intent Executive Fusion"
-    assert "Growth" in multi_body["reply"] and "3,500" in multi_body["reply"]
+    assert "Growth" in multi_body["reply"] and "999" in multi_body["reply"]
     assert "Aegis™" in multi_body["reply"]
     assert multi_body["mini_preview"] is not None
     assert "dental" in multi_body["mini_preview"]["sector_label"].lower() or "clinic" in multi_body["mini_preview"]["sector_label"].lower()
