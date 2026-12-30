@@ -111,7 +111,7 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
   }
   if (path === '/') {
     await page.locator('#modules').waitFor();
-    const moduleCount = await page.locator('[class*="moduleCard"]').count();
+    const moduleCount = await page.locator('#modules article[class*="moduleCard"]').count();
     if (moduleCount !== 18) errors.push(`public-modules: expected 18 module cards, found ${moduleCount}`);
   }
   if (path.startsWith('/dashboard/') && anonymous && !page.url().includes('/signin/')) {
