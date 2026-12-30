@@ -282,3 +282,40 @@ def test_cookie_session_requires_double_submit_csrf_for_state_changes():
     assert allowed.status_code == 200
     assert allowed.json()["status"] == "logged_out"
     client.close()
+
+
+def test_query_parameters_cannot_elevate_lead_pii_or_bulk_export_permissions(api_client):
+    from fastapi.testclient import TestClient
+
+    owner_client, db_file = api_client
+    with db_session(str(db_file)) as conn:
+        original = conn.execute(
+            "SELECT phone, email FROM leads WHERE id = 'lead_01' AND workspace_id = 'ws_demo'"
+        ).fetchone()
+    assert original is not None
+
+    rep_token = create_access_token({
+        "sub": "usr_test_rep",
+        "workspace_id": "ws_demo",
+        "role": "rep",
+        "full_name": "Test Sales Rep",
+        "email": "rep@example.invalid",
+    })
+    rep_client = TestClient(app)
+    rep_client.headers.update({"Authorization": "Bearer " + rep_token})
+
+    # User-controlled role_override query parameters must never grant owner privileges.
+    detail = rep_client.get("/api/v1/leads/lead_01?role_override=owner")
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["pii_masked"] is True
+    assert detail.json()["phone"] != original["phone"]
+    assert detail.json()["email"] != original["email"]
+
+    export = rep_client.get("/api/v1/leads/export-csv?role_override=owner")
+    assert export.status_code == 403, export.text
+
+    # An authenticated owner can export without supplying a role override.
+    owner_export = owner_client.get("/api/v1/leads/export-csv")
+    assert owner_export.status_code == 200, owner_export.text
+    assert owner_export.json()["count"] >= 0
+    rep_client.close()
