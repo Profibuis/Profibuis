@@ -29,7 +29,7 @@ const NAV: Array<{id: ViewId; label: string; icon: string; group: string}> = [
   {id:'companies',label:'Companies',icon:'▤',group:'Revenue CRM'},
   {id:'pipeline',label:'Sales Pipeline',icon:'▥',group:'Revenue CRM'},
   {id:'opportunities',label:'Opportunities',icon:'◆',group:'Revenue CRM'},
-  {id:'approvals',label:'Conversations & Approvals',icon:'✓',group:'Operations'},
+  {id:'approvals',label:'Approvals Gate',icon:'✓',group:'Operations'},
   {id:'campaigns',label:'Campaigns & QR',icon:'▧',group:'Operations'},
   {id:'workflows',label:'Workflow Studio',icon:'⌘',group:'Operations'},
   {id:'agents',label:'12 AI Agents',icon:'✺',group:'Operations'},
