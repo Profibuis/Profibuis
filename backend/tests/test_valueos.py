@@ -1418,8 +1418,10 @@ def test_refresh_token_rotation_is_single_use_and_cookie_only(client):
     assert first.status_code == 200, first.text
     assert "refresh_token" not in first.json()
 
-    # A replay of the previous cookie must be rejected even though it is still signed and unexpired.
+    # Clear the new cookies set by the first response, then replay only the original cookie.
+    client.cookies.clear()
     client.cookies.set("valueos_refresh", refresh)
+    client.cookies.set("valueos_csrf", csrf)
     replay = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf})
     assert replay.status_code == 401
 
