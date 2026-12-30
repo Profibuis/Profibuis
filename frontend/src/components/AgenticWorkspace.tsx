@@ -74,6 +74,7 @@ function messageOf(error: unknown): string {
 export function AgenticWorkspace() {
   const [view, setView] = useState<ViewId>('command');
   const [showAssistant, setShowAssistant] = useState(true);
+  const [currentUser, setCurrentUser] = useState<Row | null>(null);
   const [deals, setDeals] = useState<Row[]>([]);
   const [leads, setLeads] = useState<Row[]>([]);
   const [approvals, setApprovals] = useState<Row[]>([]);
@@ -340,9 +341,12 @@ export function AgenticWorkspace() {
 
   useEffect(() => {
     let active = true;
-    apiFetch('/api/v1/auth/me')
-      .then(() => {
-        if (active) void loadData(0, '');
+    apiFetch<Row>('/api/v1/auth/me')
+      .then((user) => {
+        if (active) {
+          setCurrentUser(user);
+          void loadData(0, '');
+        }
       })
       .catch((error) => {
         if (!active) return;
@@ -683,7 +687,7 @@ export function AgenticWorkspace() {
   const totalLoadedPipelineValue = deals.reduce((sum, deal) => sum + Number(deal.value || 0), 0);
   const biView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>DECISION SUPPORT</span><h1>Business Intelligence</h1><p>Explore workspace summaries and grounded read-only business questions.</p></div></div><BusinessIntelModule totalPipelineValue={totalLoadedPipelineValue} olapData={olapData || undefined} ceoDigest={ceoDigest || undefined} playbooks={playbooks} /></div>;
 
-  const analyticsView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>PERFORMANCE</span><h1>Analytics &amp; Reports</h1><p>Workspace metrics, activity and available exports.</p></div></div><AnalyticsModule analytics={analytics || {}} roleView="owner" onBanner={setBanner} /></div>;
+  const analyticsView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>PERFORMANCE</span><h1>Analytics &amp; Reports</h1><p>Workspace metrics, activity and available exports.</p></div></div><AnalyticsModule analytics={analytics || {}} roleView={String(currentUser?.role || 'rep')} onBanner={setBanner} /></div>;
 
   const integrationsView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>ADMINISTRATION</span><h1>Integrations &amp; Settings</h1><p>Manage connected services, access credentials, webhooks and security settings.</p></div></div><IntegrationsSettingsModule integrations={integrations} quarantineLogs={quarantineLogs} suppressions={suppressions} apiKeys={apiKeys} outboundWebhooks={outboundWebhooks} ssoConfig={ssoConfig || undefined} tokenWatchdog={tokenWatchdog || undefined} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
 
@@ -847,7 +851,7 @@ export function AgenticWorkspace() {
       <div className={styles.topBarDivider} />
       <div className={styles.workspaceIdentity}>
         <span className={styles.workspaceState}><i/>Private workspace</span>
-        <span className={styles.workspaceLabel}>CRM · Command Centre</span>
+        <span className={styles.workspaceLabel}>CRM · {NAV.find((item)=>item.id===view)?.label || 'Workspace'}</span>
       </div>
       <form className={styles.globalSearch} role="search" onSubmit={(event)=>{event.preventDefault();setOffset(0);openView('leads');void loadData(0,search,0);}}>
         <Search size={15} />
