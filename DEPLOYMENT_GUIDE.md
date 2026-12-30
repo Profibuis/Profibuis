@@ -109,7 +109,7 @@ For the Cloudflare dashboard under **Workers & Pages → profibuis → Settings 
 - **Root directory:** `/` (repository root).
 - **Build command:** leave blank; the root Wrangler `build.command` builds the frontend during `wrangler deploy`.
 - **Deploy command:** `npm run deploy`.
-- **Preview command:** `npm run deploy` only when preview deployments should publish a separate Worker version; otherwise disable preview deployments until their routing and API origin are configured.
+- **Preview command:** keep the Cloudflare default `npx wrangler preview` only after a Preview-specific API origin and safe preview routing have been configured; otherwise disable preview deployments.
 
 In the Worker **Settings → Variables and Secrets**, set `PROFIBUIS_API_ORIGIN` as a Production variable (and a Preview variable when Preview deployments are enabled):
 
