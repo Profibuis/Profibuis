@@ -869,3 +869,118 @@
   .table { min-width:680px; }
   .teriPane { padding:17px 13px; }
 }
+
+
+/* Consistent styling for the shared CRM module components */
+.workspace :global(.card) {
+  border:1px solid #e6eaf1;
+  border-radius:15px;
+  background:#fff;
+  box-shadow:0 7px 22px rgba(24,36,65,.035);
+  padding:19px;
+}
+.workspace :global(.card-hover:hover) {
+  border-color:#d6d2fb;
+  box-shadow:0 14px 32px rgba(43,41,106,.075);
+  transform:translateY(-2px);
+}
+.workspace :global(.eyebrow) {
+  color:#776ddd;
+  font-size:9px;
+  letter-spacing:.14em;
+  font-weight:850;
+}
+.workspace :global(.btn) {
+  min-height:35px;
+  padding:0 12px;
+  border-radius:9px;
+  font-family:inherit;
+  font-size:10px;
+  font-weight:750;
+  box-shadow:none;
+  transition:background .15s ease,border-color .15s ease,transform .15s ease,box-shadow .15s ease;
+}
+.workspace :global(.btn-primary) {
+  color:#fff;
+  border:1px solid #584edb;
+  background:linear-gradient(130deg,#6c62ed,#5148d1);
+  box-shadow:0 5px 13px rgba(83,72,210,.15);
+}
+.workspace :global(.btn-primary:hover) {
+  background:linear-gradient(130deg,#5f56e2,#483fc4);
+  box-shadow:0 8px 17px rgba(83,72,210,.2);
+  transform:translateY(-1px);
+}
+.workspace :global(.btn-secondary) {
+  color:#65718a;
+  border:1px solid #e4e8f0;
+  background:#fff;
+}
+.workspace :global(.btn-secondary:hover) {
+  color:#5147ce;
+  border-color:#d4d0f7;
+  background:#f8f7ff;
+}
+.workspace :global(.btn-danger) {
+  color:#bf4b59;
+  border:1px solid #f0dada;
+  background:#fff7f7;
+}
+.workspace :global(.input),
+.workspace :global(.select),
+.workspace :global(.textarea) {
+  border-color:#e3e7ef;
+  border-radius:9px;
+  color:#35425d;
+  background:#fbfcff;
+  font-size:11px;
+  min-height:37px;
+}
+.workspace :global(.input:focus),
+.workspace :global(.select:focus),
+.workspace :global(.textarea:focus) {
+  border-color:#aaa5ef;
+  box-shadow:0 0 0 3px rgba(89,79,226,.09);
+}
+.workspace :global(.grid-2),
+.workspace :global(.grid-3),
+.workspace :global(.grid-4) { gap:14px; }
+.workspace :global(.table-wrap) {
+  border:1px solid #e7ebf2;
+  border-radius:13px;
+  background:#fff;
+  overflow:auto;
+}
+.workspace :global(.data-table) { font-size:11px; }
+.workspace :global(.data-table th) {
+  padding:11px 13px;
+  color:#8793a7;
+  background:#f8f9fd;
+  border-bottom:1px solid #e9edf4;
+  font-size:9px;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+.workspace :global(.data-table td) {
+  padding:12px 13px;
+  color:#52617a;
+  border-bottom:1px solid #f0f2f6;
+  font-size:10.5px;
+}
+.workspace :global(.data-table tbody tr:hover) { background:#fafaff; }
+.workspace :global(.evidence-box) {
+  border-radius:11px;
+  background:#f7f8fd;
+  border-color:#e7eaf2;
+  font-size:10.5px;
+}
+.workspace :global(.pill) { font-size:9px; font-weight:750; }
+.workspace :global(.avatar-circle) { box-shadow:0 0 0 3px #f4f5ff; }
+
+@media (max-width: 720px) {
+  .workspace :global(.grid-2),
+  .workspace :global(.grid-3),
+  .workspace :global(.grid-4) { grid-template-columns:minmax(0,1fr); }
+  .workspace :global(.card) { padding:15px; }
+  .workspace :global(.table-wrap) { max-width:100%; }
+}
