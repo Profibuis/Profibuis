@@ -64,6 +64,8 @@ export function Navbar() {
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
 
+            <Link href="/signin/" className="nav-link-item">Sign in</Link>
+
             <Link href="/dashboard/" className="btn-grad btn-sm">
               <span>Launch Workspace</span>
               <ArrowRight size={14} />
@@ -93,6 +95,7 @@ export function Navbar() {
                 {item.label}
               </Link>
             ))}
+            <Link href="/signin/" className="nav-mobile-link" onClick={() => setMobileOpen(false)}>Sign in</Link>
             <div className="nav-mobile-cta">
               <Link
                 href="/dashboard/"
