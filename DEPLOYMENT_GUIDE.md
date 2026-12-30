@@ -119,6 +119,8 @@ In the Worker **Settings → Variables and Secrets**, set `PROFIBUIS_API_ORIGIN`
 
 Use the API origin only, without an `/api` suffix. The Worker preserves the incoming path, query string, method, cookies, authorization headers and response cookies. It returns an explicit JSON 503 if the origin is missing or 502 if the upstream cannot be reached. Production API origins must use HTTPS.
 
+**Important frontend build setting:** remove `NEXT_PUBLIC_API_BASE` or leave it empty for the production `profibuis.com` and `www.profibuis.com` domains. The browser client deliberately uses same-origin `/api/*` on those hosts so the Worker proxies requests and the HttpOnly access, refresh and readable CSRF cookies stay on the website's host. Do **not** set `NEXT_PUBLIC_API_BASE=https://api.profibuis.com` for this Worker mode; that bypasses the Worker and creates a cross-subdomain CSRF-cookie problem.
+
 The Worker does **not** create or host the backend. Deploy FastAPI separately and verify `/health` and `/ready` before setting the origin. Do not point `PROFIBUIS_API_ORIGIN` back to the same Worker hostname, as that would create a proxy loop.
 
 For a deliberate Cloudflare Pages migration, the separate Pages Function at `frontend/functions/api/[[path]].ts` and `frontend/public/_routes.json` can be used instead. Do not configure both deployment models for the same production hostname.
