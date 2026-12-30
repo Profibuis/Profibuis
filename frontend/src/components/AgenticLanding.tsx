@@ -116,17 +116,17 @@ export function AgenticLanding() {
         <div className={styles.heroGlow}/>
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
-            <span className={styles.eyebrow}><i/> INDUSTRY-MORPHING AGENTIC CRM</span>
-            <h1>The CRM that morphs to your industry and does the follow-up for you — you just approve.</h1>
-            <p className={styles.heroSub}>From first enquiry to the next best action, Profibuis adapts your pipeline, prepares customer follow-ups and keeps people in control of important decisions.</p>
+            <span className={styles.eyebrow}><i/> THE INDUSTRY-ADAPTABLE CRM WORKSPACE</span>
+            <h1>Every customer relationship, from first signal to signed deal — in one intelligent workspace.</h1>
+            <p className={styles.heroSub}>Profibuis adapts to the way your business works, organizes your pipeline, prepares customer follow-ups and keeps your team in control of important decisions.</p>
             <div className={styles.heroActions}>
-              <Link href="/dashboard/" className={styles.primaryCta}>Try Live Workspace <span>↗</span></Link>
-              <a href="#how-it-works" className={styles.secondaryCta}>See How It Works <span>↓</span></a>
+              <Link href="/signin/" className={styles.primaryCta}>Sign in to your workspace <span>↗</span></Link>
+              <a href="#modules" className={styles.secondaryCta}>Explore all modules <span>↓</span></a>
             </div>
-            <div className={styles.heroTrust}><span>Human approval before action</span><span>Industry-specific pipeline</span><span>Workspace-level pricing</span></div>
+            <div className={styles.heroTrust}><span>18 connected modules</span><span>Industry-aware workflows</span><span>Human review for important actions</span></div>
           </div>
           <div className={styles.heroVisual}>
-            <div className={styles.visualTop}><span>LIVE WORKSPACE PREVIEW</span><span className={styles.liveBadge}><i/> INTERACTIVE</span></div>
+            <div className={styles.visualTop}><span>WORKSPACE PREVIEW</span><span className={styles.liveBadge}><i/> INDUSTRY-ADAPTABLE</span></div>
             <div className={styles.visualBoard}>
               <div className={styles.boardHead}><div><small>ACTIVE INDUSTRY</small><strong>{blueprint?.sector_label || 'Solar EPC'}</strong></div><div className={styles.boardMark}>P</div></div>
               <div className={styles.miniStages}>
@@ -140,7 +140,7 @@ export function AgenticLanding() {
                 />
                 <div className={styles.imageCaption}><span>SECTOR VISUAL</span><b>{blueprint?.client_bot?.bot_name || 'Concierge'}</b></div>
               </div>
-              <div className={styles.previewFooter}><span><i/> Blueprint ready to inspect</span><span>{blueprint?.morph_seconds ? Number(blueprint.morph_seconds).toFixed(1) + 's model preview' : 'Live preview'}</span></div>
+              <div className={styles.previewFooter}><span><i/> Blueprint ready to preview</span><span>{blueprint?.morph_seconds ? Number(blueprint.morph_seconds).toFixed(1) + 's model preview' : 'Live preview'}</span></div>
             </div>
             <div className={styles.floatingNote}><b>Human in control</b><span>Draft → Review → Approve</span></div>
           </div>
@@ -230,7 +230,7 @@ export function AgenticLanding() {
           <p>Current published INR prices are loaded from the billing catalogue. Enterprise is scoped by quote.</p>
         </div>
         <div className={styles.priceGrid}>
-          {plans.map((plan:any)=><article key={plan.name} className={styles.priceCard}><b>{plan.name}</b><strong>{plan.name==='Enterprise' ? 'Custom' : formatMoney(Number(plan.price || 0),'INR')}<small>{plan.name==='Enterprise' ? '' : '/ month'}</small></strong><p>{plan.description}</p><Link href="/dashboard/" className={styles.priceLink}>{plan.name==='Enterprise' ? 'Discuss deployment' : 'Open workspace'} ↗</Link></article>)}
+          {plans.map((plan:any)=><article key={plan.name} className={styles.priceCard}><b>{plan.name}</b><strong>{plan.name==='Enterprise' ? 'Custom' : formatMoney(Number(plan.price || 0),'INR')}<small>{plan.name==='Enterprise' ? '' : '/ month'}</small></strong><p>{plan.description}</p><Link href="/signin/" className={styles.priceLink}>{plan.name==='Enterprise' ? 'Talk to our team' : 'Choose this workspace'} ↗</Link></article>)}
         </div>
       </section>
 
@@ -238,7 +238,7 @@ export function AgenticLanding() {
         <span className={styles.eyebrow}>ONE WORKSPACE. CLEAR RESPONSIBILITY.</span>
         <h2>Let agents prepare the work. Keep people in control.</h2>
         <p>Explore the workspace with your own industry blueprint and approval flow.</p>
-        <Link href="/dashboard/" className={styles.primaryCta}>Launch Workspace <span>↗</span></Link>
+        <Link href="/signin/" className={styles.primaryCta}>Enter your workspace <span>↗</span></Link>
       </section>
       <footer className={styles.footer}><Link href="/" className={styles.footerBrand}>Profibuis</Link><span>Industry-aware CRM · Human-approved automation</span><div><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link><Link href="/status">Platform status</Link></div></footer>
     </main>
