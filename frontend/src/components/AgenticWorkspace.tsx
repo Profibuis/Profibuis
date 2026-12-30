@@ -1,20 +1,44 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, apiFetch, formatMoney } from '@/lib/api';
+import { ApiError, apiFetch, formatMoney, getApiBase } from '@/lib/api';
+import { AgentConstellation } from './AgentConstellation';
+import {
+  AnalyticsModule,
+  AutopilotModule,
+  BusinessIntelModule,
+  CampaignsModule,
+  CompaniesModule,
+  IntegrationsSettingsModule,
+  LeadDiscoveryModule,
+  LeadIntelligenceModule,
+  OpportunitiesModule,
+  TasksCalendarModule,
+} from './WorkspaceModules';
 import styles from './AgenticWorkspace.module.css';
 
-type ViewId = 'pipeline' | 'leads' | 'approvals' | 'workflows' | 'audit' | 'blueprint' | 'settings';
+type ViewId = 'command' | 'autopilot' | 'discovery' | 'intelligence' | 'leads' | 'companies' | 'pipeline' | 'opportunities' | 'approvals' | 'campaigns' | 'workflows' | 'agents' | 'tasks' | 'bi' | 'analytics' | 'audit' | 'blueprint' | 'settings';
 type Row = Record<string, any>;
 
-const NAV: Array<{id: ViewId; label: string; icon: string}> = [
-  {id:'pipeline',label:'Pipeline (Deals)',icon:'▦'},
-  {id:'leads',label:'Leads',icon:'◎'},
-  {id:'approvals',label:'Approvals Gate',icon:'✓'},
-  {id:'workflows',label:'Workflows',icon:'⌘'},
-  {id:'audit',label:'Audit Trail',icon:'◷'},
-  {id:'blueprint',label:'Sector Blueprint',icon:'◇'},
-  {id:'settings',label:'Settings',icon:'⚙'},
+const NAV: Array<{id: ViewId; label: string; icon: string; group: string}> = [
+  {id:'command',label:'Command Centre',icon:'▦',group:'Core'},
+  {id:'autopilot',label:'AI Autopilot',icon:'✦',group:'Core'},
+  {id:'discovery',label:'Lead Discovery',icon:'⌕',group:'Revenue CRM'},
+  {id:'intelligence',label:'Lead Intelligence',icon:'◈',group:'Revenue CRM'},
+  {id:'leads',label:'Leads & Contacts',icon:'◎',group:'Revenue CRM'},
+  {id:'companies',label:'Companies',icon:'▤',group:'Revenue CRM'},
+  {id:'pipeline',label:'Sales Pipeline',icon:'▥',group:'Revenue CRM'},
+  {id:'opportunities',label:'Opportunities',icon:'◆',group:'Revenue CRM'},
+  {id:'approvals',label:'Conversations & Approvals',icon:'✓',group:'Operations'},
+  {id:'campaigns',label:'Campaigns & QR',icon:'▧',group:'Operations'},
+  {id:'workflows',label:'Workflow Studio',icon:'⌘',group:'Operations'},
+  {id:'agents',label:'12 AI Agents',icon:'✺',group:'Operations'},
+  {id:'tasks',label:'Tasks & Calendar',icon:'◷',group:'Operations'},
+  {id:'bi',label:'Business Intelligence',icon:'⌁',group:'Intelligence & System'},
+  {id:'analytics',label:'Analytics & Reports',icon:'▥',group:'Intelligence & System'},
+  {id:'audit',label:'Audit Trail',icon:'◴',group:'Intelligence & System'},
+  {id:'blueprint',label:'Sector Blueprint',icon:'◇',group:'Intelligence & System'},
+  {id:'settings',label:'Integrations & Settings',icon:'⚙',group:'Intelligence & System'},
 ];
 
 function messageOf(error: unknown): string {
@@ -22,12 +46,30 @@ function messageOf(error: unknown): string {
 }
 
 export function AgenticWorkspace() {
-  const [view, setView] = useState<ViewId>('pipeline');
+  const [view, setView] = useState<ViewId>('command');
   const [deals, setDeals] = useState<Row[]>([]);
   const [leads, setLeads] = useState<Row[]>([]);
   const [approvals, setApprovals] = useState<Row[]>([]);
   const [audit, setAudit] = useState<Row[]>([]);
   const [workflows, setWorkflows] = useState<Row[]>([]);
+  const [moduleLoading, setModuleLoading] = useState(false);
+  const [objectives, setObjectives] = useState<Row[]>([]);
+  const [prospects, setProspects] = useState<Row[]>([]);
+  const [companies, setCompanies] = useState<Row[]>([]);
+  const [cases, setCases] = useState<Row[]>([]);
+  const [tasks, setTasks] = useState<Row[]>([]);
+  const [bookingLinks, setBookingLinks] = useState<Row[]>([]);
+  const [analytics, setAnalytics] = useState<Row | null>(null);
+  const [olapData, setOlapData] = useState<Row | null>(null);
+  const [ceoDigest, setCeoDigest] = useState<Row | null>(null);
+  const [playbooks, setPlaybooks] = useState<Row[]>([]);
+  const [integrations, setIntegrations] = useState<Row[]>([]);
+  const [quarantineLogs, setQuarantineLogs] = useState<Row[]>([]);
+  const [suppressions, setSuppressions] = useState<Row[]>([]);
+  const [apiKeys, setApiKeys] = useState<Row[]>([]);
+  const [outboundWebhooks, setOutboundWebhooks] = useState<Row[]>([]);
+  const [ssoConfig, setSsoConfig] = useState<Row | null>(null);
+  const [tokenWatchdog, setTokenWatchdog] = useState<Row | null>(null);
   const [blueprint, setBlueprint] = useState<Row | null>(null);
   const [blueprintPreview, setBlueprintPreview] = useState<Row | null>(null);
   const [blueprintInput, setBlueprintInput] = useState('');
@@ -153,6 +195,101 @@ export function AgenticWorkspace() {
     const previous = auditCursorStack[auditCursorStack.length - 1];
     setAuditCursorStack((stack) => stack.slice(0, -1));
     await fetchAuditPage(previous);
+  };
+
+  const loadModuleData = useCallback(async (target: ViewId) => {
+    const loadRows = async (url: string, setter: (value: Row[]) => void) => {
+      try {
+        const value = await apiFetch<any>(url);
+        setter(Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : []);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) window.location.replace('/signin/');
+        else setBanner(messageOf(error));
+      }
+    };
+    const loadObject = async (url: string, setter: (value: Row | null) => void) => {
+      try { setter(await apiFetch<Row>(url)); }
+      catch (error) {
+        if (error instanceof ApiError && error.status === 401) window.location.replace('/signin/');
+        else setBanner(messageOf(error));
+      }
+    };
+
+    setModuleLoading(true);
+    try {
+      if (target === 'autopilot') {
+        await loadRows('/api/v1/os/autopilot/objectives', setObjectives);
+      } else if (target === 'discovery' || target === 'campaigns') {
+        await loadRows('/api/v1/enterprise/growth/prospects', setProspects);
+      } else if (target === 'companies') {
+        await loadRows('/api/v1/os/companies', setCompanies);
+      } else if (target === 'opportunities') {
+        await loadRows('/api/v1/cases?limit=100&offset=0', setCases);
+      } else if (target === 'tasks') {
+        await Promise.all([
+          loadRows('/api/v1/os/tasks', setTasks),
+          loadRows('/api/v1/enterprise/booking-links', setBookingLinks),
+        ]);
+      } else if (target === 'bi') {
+        await Promise.all([
+          loadObject('/api/v1/analyst/olap', setOlapData),
+          loadObject('/api/v1/pulse/ceo-weekly-digest', setCeoDigest),
+          loadRows('/api/v1/playbooks', setPlaybooks),
+        ]);
+      } else if (target === 'analytics') {
+        await loadObject('/api/v1/os/analytics', setAnalytics);
+      } else if (target === 'settings') {
+        await Promise.all([
+          loadRows('/api/v1/os/integrations', setIntegrations),
+          loadRows('/api/v1/enterprise/quarantine', setQuarantineLogs),
+          loadRows('/api/v1/enterprise/growth/suppressions', setSuppressions),
+          loadRows('/api/v1/developer/api-keys', setApiKeys),
+          loadRows('/api/v1/developer/webhooks', setOutboundWebhooks),
+          loadObject('/api/v1/auth/sso/config', setSsoConfig),
+          loadObject('/api/v1/os/token-watchdog', setTokenWatchdog),
+        ]);
+      }
+    } finally {
+      setModuleLoading(false);
+    }
+  }, []);
+
+  const openView = (target: ViewId) => {
+    setView(target);
+    void loadModuleData(target);
+  };
+
+  const refreshCurrentView = () => {
+    void loadData(offset, search, dealOffset);
+    void loadModuleData(view);
+  };
+
+  const downloadQr = async (format: 'png' | 'pdf') => {
+    const payload = {
+      business_name: 'Profibuis Workspace',
+      sector_label: blueprint?.sector_label || 'Business',
+      headline: 'A faster, clearer way to manage customer relationships',
+      booking_url: 'https://profibuis.com/signin/',
+    };
+    const response = await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/${format}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', Accept: format === 'pdf' ? 'application/pdf' : 'image/png' },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error(detail || `QR export failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `profibuis-workspace-qr.${format}`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
   };
 
   useEffect(() => {
