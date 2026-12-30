@@ -216,3 +216,185 @@
     gap: 6px;
   }
 }
+
+
+/* Command Centre and grouped workspace navigation */
+.leftRail {
+  position: sticky;
+  top: 66px;
+  height: calc(100vh - 66px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.railLabel {
+  display: block;
+  margin-top: 13px;
+  padding: 7px 11px 5px;
+  color: #9aa4b6;
+  font-size: 9px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  font-weight: 850;
+}
+.railLabel:first-child { margin-top: 0; }
+.loadHint {
+  margin: 0 0 15px;
+  padding: 8px 11px;
+  border: 1px solid #e7e9fa;
+  border-radius: 9px;
+  background: #f5f5ff;
+  color: #6b66bb;
+  font-size: 11px;
+}
+.commandStats {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.commandStat {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #e7ebf2;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.commandStat:hover,.commandActions button:hover,.commandLead:hover {
+  transform: translateY(-1px);
+  border-color: #c9c8f2;
+  box-shadow: 0 9px 24px rgba(32,42,72,.06);
+}
+.commandStat span { color:#8b96aa; font-size:10px; font-weight:700; }
+.commandStat strong { color:#202c45; font-size:25px; letter-spacing:-.045em; }
+.commandStat small { color:#9aa4b5; font-size:10px; }
+.commandGrid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.commandPanel {
+  min-width: 0;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #e7ebf2;
+  border-radius: 15px;
+}
+.commandPanelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+.commandPanelHead h2 {
+  margin: 4px 0 0;
+  color: #27334d;
+  font-size: 16px;
+  letter-spacing: -.03em;
+}
+.commandRevenue {
+  margin: 7px 0;
+  color: #242f4a;
+  font-size: clamp(25px,3vw,36px);
+  font-weight: 800;
+  letter-spacing: -.05em;
+}
+.commandPanel > p { color:#929caf; font-size:11px; line-height:1.6; }
+.commandStageList { display:grid; gap:0; margin-top:13px; }
+.commandStage {
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  padding:9px 0;
+  border-top:1px solid #f0f2f6;
+  color:#65718a;
+  font-size:11px;
+}
+.commandStage b { color:#38445e; }
+.commandLead {
+  width:100%;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 3px;
+  border:0;
+  border-top:1px solid #f0f2f6;
+  background:#fff;
+  text-align:left;
+  cursor:pointer;
+  transition:background .15s ease;
+}
+.commandLeadAvatar {
+  width:31px;
+  height:31px;
+  flex:0 0 31px;
+  display:grid;
+  place-items:center;
+  border-radius:10px;
+  background:#efefff;
+  color:#625bd0;
+  font-size:11px;
+  font-weight:800;
+}
+.commandLead > span:nth-child(2) { min-width:0; display:grid; gap:3px; }
+.commandLead b { color:#3a4660; font-size:11px; }
+.commandLead small { color:#9aa4b5; font-size:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.commandLead em {
+  margin-left:auto;
+  max-width:100px;
+  color:#74809a;
+  background:#f5f6fa;
+  border-radius:99px;
+  padding:5px 8px;
+  font-size:9px;
+  font-style:normal;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.commandActions {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+}
+.commandActions button {
+  display:grid;
+  gap:7px;
+  padding:14px;
+  border:1px solid #e9edf3;
+  border-radius:11px;
+  background:#fcfdff;
+  text-align:left;
+  cursor:pointer;
+  transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.commandActions b { color:#39445e; font-size:13px; }
+.commandActions span { color:#909bad; font-size:10px; line-height:1.5; }
+.commandActions i { color:#615bd2; font-size:10px; font-style:normal; font-weight:750; }
+
+@media (max-width: 1180px) {
+  .commandStats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 700px) {
+  .leftRail {
+    position: static;
+    height: auto;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .commandGrid { grid-template-columns:minmax(0,1fr); }
+  .commandActions { grid-template-columns:minmax(0,1fr); }
+  .commandStats { gap:8px; }
+  .commandStat { padding:12px; }
+  .commandStat strong { font-size:21px; }
+  .commandPanel { padding:14px; }
+}
