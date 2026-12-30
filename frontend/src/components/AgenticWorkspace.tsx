@@ -275,13 +275,13 @@ export function AgenticWorkspace() {
       ? await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/png`, {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json', Accept: 'image/png' },
+          headers: { 'Content-Type': 'application/json', Accept: 'image/png', ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {}) },
           body: JSON.stringify(payload),
         })
       : await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/pdf`, {
           method: 'POST',
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/pdf' },
+          headers: { 'Content-Type': 'application/json', Accept: 'application/pdf', ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {}) },
           body: JSON.stringify(payload),
         });
     if (!response.ok) {
