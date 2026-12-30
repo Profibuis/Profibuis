@@ -130,13 +130,29 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
     }
   }
 
-  const dimensions = await page.evaluate(() => ({
-    width: window.innerWidth,
-    height: window.innerHeight,
-    documentWidth: document.documentElement.scrollWidth,
-    bodyWidth: document.body.scrollWidth,
-    documentHeight: document.documentElement.scrollHeight,
-  }));
+  const dimensions = await page.evaluate(() => {
+    const offenders = Array.from(document.querySelectorAll('body *')).map((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        tag: element.tagName.toLowerCase(),
+        className: typeof element.className === 'string' ? element.className.slice(0, 90) : '',
+        right: Math.round(rect.right),
+        left: Math.round(rect.left),
+        width: Math.round(rect.width),
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+      };
+    }).filter((item) => item.width > 0 && (item.right > window.innerWidth + 1 || item.left < -1))
+      .sort((a, b) => b.right - a.right).slice(0, 12);
+    return {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      documentWidth: document.documentElement.scrollWidth,
+      bodyWidth: document.body.scrollWidth,
+      documentHeight: document.documentElement.scrollHeight,
+      overflowElements: offenders,
+    };
+  });
   const overflow = dimensions.documentWidth > width + 1 || dimensions.bodyWidth > width + 1;
   results.push({ path, viewport: `${width}x${height}`, ...dimensions, horizontalOverflow: overflow, notFoundResources });
   if (overflow) errors.push(`overflow@${path}@${width}: document=${dimensions.documentWidth}, body=${dimensions.bodyWidth}`);
