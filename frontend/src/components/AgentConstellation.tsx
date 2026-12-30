@@ -116,16 +116,23 @@ export function AgentConstellation({ onSelectAgent }: AgentConstellationProps) {
   }
 
   async function downloadSampleQr(fmt: 'png' | 'pdf') {
-    const res = await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/${fmt}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        business_name: `${brand.name} Partner`,
-        sector_label: defaultSectorContext,
-        headline: qrHeadline,
-        booking_url: `${brand.bookingBaseUrl}/demo`,
-      }),
+    const requestBody = JSON.stringify({
+      business_name: `${brand.name} Partner`,
+      sector_label: defaultSectorContext,
+      headline: qrHeadline,
+      booking_url: `${brand.bookingBaseUrl}/demo`,
     });
+    const res = fmt === 'png'
+      ? await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/png`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody,
+        })
+      : await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/pdf`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody,
+        });
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

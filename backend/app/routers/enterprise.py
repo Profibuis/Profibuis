@@ -233,9 +233,17 @@ def audit_text(body: BrandAuditRequest, authorization: Optional[str] = Header(de
     return ALL_AGENTS["SecurityShieldAgent"].audit_outbound_text(user["workspace_id"], body.text)
 
 
+class WorkflowToggleRequest(BaseModel):
+    active: bool
+
+
 @router.get("/workflows")
-def list_workflows(authorization: Optional[str] = Header(default=None)) -> List[Dict[str, Any]]:
-    user = resolve_user_from_auth(authorization)
+def list_workflows(
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> List[Dict[str, Any]]:
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
     with db_session() as conn:
         rows = conn.execute(
             "SELECT * FROM workflows WHERE workspace_id = ? ORDER BY created_at DESC",
@@ -279,9 +287,39 @@ def create_workflow(body: WorkflowCreateRequest, authorization: Optional[str] = 
     return {"id": wid, "name": body.name, "trigger_event": body.trigger_event, "steps": body.steps, "active": 1, "run_count": 0}
 
 
+@router.patch("/workflows/{workflow_id}/active")
+def toggle_workflow_active(
+    workflow_id: str,
+    body: WorkflowToggleRequest,
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    if str(user.get("role") or "").lower() not in {"owner", "admin", "manager"}:
+        raise HTTPException(status_code=403, detail="Only an owner or manager can change workflow activation.")
+    with db_session() as conn:
+        result = conn.execute(
+            "UPDATE workflows SET active = ? WHERE id = ? AND workspace_id = ?",
+            (1 if body.active else 0, workflow_id, user["workspace_id"]),
+        )
+        if result.rowcount != 1:
+            raise HTTPException(status_code=404, detail="Workflow not found in workspace.")
+        row = conn.execute(
+            "SELECT id, name, trigger_event, active, run_count FROM workflows WHERE id = ? AND workspace_id = ?",
+            (workflow_id, user["workspace_id"]),
+        ).fetchone()
+    return dict(row)
+
+
 @router.post("/workflows/{workflow_id}/run")
-def run_workflow(workflow_id: str, authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
-    user = resolve_user_from_auth(authorization)
+def run_workflow(
+    workflow_id: str,
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
     with db_session() as conn:
         row = conn.execute("SELECT * FROM workflows WHERE id = ? AND workspace_id = ?", (workflow_id, user["workspace_id"])).fetchone()
         if not row:

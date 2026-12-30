@@ -100,10 +100,14 @@ def _normalize_pattern(text: str) -> str:
 def _format_pricing_summary(currency: str) -> str:
     curr = currency if currency in SUPPORTED_CURRENCIES else "INR"
     sym = str(SUPPORTED_CURRENCIES[curr]["symbol"])
+    public_tiers = [t for t in PRICING_TIERS if t.get("public", True) is not False]
     parts = []
-    for t in PRICING_TIERS:
-        price = t["prices"].get(curr, t["prices"]["USD"])  # type: ignore[index]
-        parts.append(f"{t['name']}: {sym}{price:,}")
+    for tier in public_tiers:
+        price = tier["prices"].get(curr, tier["prices"]["USD"])  # type: ignore[index]
+        if tier.get("billing_cycle") == "custom":
+            parts.append(f"{tier['name']}: custom")
+        else:
+            parts.append(f"{tier['name']}: {sym}{price:,}/mo")
     return " | ".join(parts)
 
 
@@ -111,38 +115,43 @@ def _recommend_tier_for_team(clean_msg: str, currency: str, brand: Any) -> Optio
     lower = clean_msg.lower()
     curr = currency if currency in SUPPORTED_CURRENCIES else "INR"
     sym = str(SUPPORTED_CURRENCIES[curr]["symbol"])
+    public_tiers = [t for t in PRICING_TIERS if t.get("public", True) is not False]
     m = re.search(r"\b(\d{1,4})\s*(users?|seats?|reps?|people|members?|staff)\b", lower)
-    if not m and not any(k in lower for k in ("which plan", "recommend", "best plan", "best tier", "compare plan")):
+    asks_for_plan = any(k in lower for k in ("which plan", "recommend", "best plan", "best tier", "compare plan"))
+    if not m and not asks_for_plan:
         return None
 
     def _price(idx: int) -> str:
-        t = PRICING_TIERS[idx]
-        p = t["prices"].get(curr, t["prices"]["USD"])  # type: ignore[index]
-        return f"{t['name']} ({sym}{p:,}/mo)"
+        tier = public_tiers[idx]
+        price = tier["prices"].get(curr, tier["prices"]["USD"])  # type: ignore[index]
+        if tier.get("billing_cycle") == "custom":
+            return f"{tier['name']} (custom pricing)"
+        return f"{tier['name']} ({sym}{price:,}/mo)"
 
     if m:
         count = int(m.group(1))
         if count <= 3:
-            rec = _price(1)
-            reason = f"covers up to 3 users cleanly with zero per-seat surcharges"
+            idx, reason = 0, "covers up to 3 users"
         elif count <= 8:
-            rec = _price(2)
-            reason = f"covers up to 8 users with full 16-module automation"
+            idx, reason = 1, "covers up to 8 users"
         elif count <= 20:
-            rec = _price(3)
-            reason = f"covers up to 20 users plus priority orchestration & OLAP BI"
+            idx, reason = 2, "covers up to 20 users"
+        elif count <= 50:
+            idx, reason = 3, "covers up to 50 users"
         else:
-            rec = _price(4)
-            reason = f"gives unlimited users, SSO/SAML, and full enterprise scale"
+            idx, reason = 4, "is the custom Enterprise option for larger teams"
+        rec = _price(idx)
         return (
-            f"Decision Recommendation for {count} users: choose **{rec}** — it {reason}. "
-            f"You can start with the { _price(0) } first; 100% of your pilot fee is credited when you upgrade, with {brand.invoice_prefix} GST/VAT invoicing."
+            f"Plan recommendation for {count} users: choose **{rec}** because it {reason}. "
+            f"All listed plans use fixed published prices. {brand.invoice_prefix} tax invoices are generated only after a verified billing workflow is enabled."
         )
 
-        return (
-            f"Plan Decision Guide ({curr}, Flat Tier Pricing — No Per-User Tax): Start with {_price(0)} (100% credited on upgrade), "
-            f"pick {_price(1)} for up to 3 users, {_price(2)} for up to 8 users, {_price(3)} for up to 20 users, or {_price(4)} for Unlimited Users."
-        )
+    return (
+        f"Profibuis plan guide ({curr}): "
+        f"{_price(0)} for up to 3 users; {_price(1)} for up to 8; "
+        f"{_price(2)} for up to 20; {_price(3)} for up to 50; "
+        f"{_price(4)} for larger teams. Enterprise pricing is quoted after requirements review."
+    )
 
 
 def _lookup_learned_memory(

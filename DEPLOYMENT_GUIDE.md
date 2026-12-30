@@ -99,3 +99,20 @@ cd frontend && npm ci && npm run build && cd ..
 .venv/bin/uvicorn backend.app.main:app --port 8000     # docs at http://127.0.0.1:8000/docs in development
 .venv/bin/python -m pytest backend/tests -v
 ```
+
+
+## Cloudflare Pages API forwarding
+
+The static site can call the API through same-origin `/api/*` paths. The repository includes a Cloudflare Pages Function at `frontend/functions/api/[[path]].ts` and a Pages routing manifest at `frontend/public/_routes.json`.
+
+Before deploying the Pages build, set this **Cloudflare Pages environment variable** for both Production and Preview as appropriate:
+
+| Variable | Value |
+| --- | --- |
+| `PROFIBUIS_API_ORIGIN` | The HTTPS origin of the deployed FastAPI service, for example `https://api.profibuis.com` |
+
+Use the API origin only, without an `/api` suffix. The Pages function forwards the original path and query string plus GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS methods. It forwards cookies and authorization headers and returns an explicit JSON 503 if the origin is missing, or 502 if the upstream is unreachable. A production origin must use HTTPS.
+
+The Pages function does **not** create or host the backend. Deploy FastAPI separately and verify `/health` and `/ready` before setting the origin. Do not point `PROFIBUIS_API_ORIGIN` back to the same Pages hostname, as that would create a proxy loop.
+
+For self-hosted Nginx, the `/api/` location in the repository's `nginx.conf` must be ordered before the static `try_files` location and its upstream must point at the actual FastAPI service address in that deployment. The Docker/VPS network address may differ from `127.0.0.1:8000`; adjust it to the API service reachable from that Nginx process.

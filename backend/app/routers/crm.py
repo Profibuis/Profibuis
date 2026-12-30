@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import csv
 import io
 import json
@@ -77,6 +78,13 @@ def _ensure_lead_audit_table(conn: Any) -> None:
             changed_at TEXT NOT NULL
         )
         """
+    )
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_lead_audit_ws_changed ON lead_audit_history (workspace_id, changed_at DESC, id DESC)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_lead_audit_ws_lead ON lead_audit_history (workspace_id, lead_id, changed_at DESC, id DESC)"
     )
 
 
@@ -158,12 +166,21 @@ def list_leads(
     request: Request,
     q: Optional[str] = Query(default=None),
     role_override: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     authorization: Optional[str] = Header(default=None),
     valueos_access: Optional[str] = Cookie(default=None),
     x_tenant_id: Optional[str] = Header(default=None),
 ) -> List[Dict[str, Any]]:
     user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
-    effective_role = role_override or user["role"]
+    effective_role = str(user["role"]).lower()
+    if role_override:
+        if effective_role not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="Only a workspace owner or admin can request a role-view override.")
+        requested_role = role_override.strip().lower()
+        if requested_role not in {"owner", "admin", "manager", "rep", "sales", "viewer"}:
+            raise HTTPException(status_code=400, detail="Unsupported role view.")
+        effective_role = requested_role
 
     with db_session() as conn:
         if q and q.strip():
@@ -173,16 +190,89 @@ def list_leads(
                 SELECT l.* FROM leads l
                 JOIN leads_fts f ON l.id = f.lead_id
                 WHERE l.workspace_id = ? AND leads_fts MATCH ?
-                ORDER BY l.updated_at DESC
+                ORDER BY l.updated_at DESC, l.id DESC
+                LIMIT ? OFFSET ?
                 """,
-                (user["workspace_id"], f"{clean_q}*"),
+                (user["workspace_id"], f"{clean_q}*", limit, offset),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM leads WHERE workspace_id = ? ORDER BY updated_at DESC",
-                (user["workspace_id"],),
+                "SELECT * FROM leads WHERE workspace_id = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+                (user["workspace_id"], limit, offset),
             ).fetchall()
     return [_deserialize_lead(r, effective_role) for r in rows]
+
+
+@router.get("/deals")
+def list_pipeline_deals(
+    request: Request,
+    q: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Paginated deal board projected from lead pipeline records.
+
+    The current schema stores stage and estimated deal value on leads. This endpoint
+    deliberately uses that existing source of truth rather than duplicating deal rows.
+    """
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    where = "workspace_id = ?"
+    params: List[Any] = [user["workspace_id"]]
+    if q and q.strip():
+        clean_q = _enforce_cyber_firewall(q.strip(), user["workspace_id"], request).replace('"', "")
+        where += " AND id IN (SELECT lead_id FROM leads_fts WHERE workspace_id = ? AND leads_fts MATCH ?)"
+        params.extend([user["workspace_id"], f"{clean_q}*"])
+    with db_session() as conn:
+        total = int(conn.execute(f"SELECT COUNT(*) FROM leads WHERE {where}", params).fetchone()[0])
+        rows = conn.execute(
+            f"SELECT * FROM leads WHERE {where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+            (*params, limit, offset),
+        ).fetchall()
+    items = []
+    for row in rows:
+        lead = _deserialize_lead(row, user["role"])
+        items.append({
+            **lead,
+            "deal_id": lead["id"],
+            "lead_id": lead["id"],
+            "title": lead.get("company") or lead.get("name") or "Untitled deal",
+            "value": lead.get("estimated_value", 0),
+            "source_record": "lead",
+        })
+    next_offset = offset + len(items)
+    return {
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+        "total": total,
+        "has_more": next_offset < total,
+        "next_offset": next_offset if next_offset < total else None,
+    }
+
+
+@router.patch("/deals/{deal_id}/stage")
+def update_deal_stage(
+    deal_id: str,
+    body: UpdateStageRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    # Reuse the audited lead updater; deal moves keep the existing audit semantics.
+    return patch_lead_inline(
+        deal_id,
+        PatchLeadRequest(stage=body.stage),
+        request,
+        background_tasks,
+        authorization,
+        valueos_access,
+        x_tenant_id,
+    )
 
 
 @router.get("/leads/export-csv")
@@ -399,6 +489,110 @@ def update_lead_stage(
         valueos_access,
         x_tenant_id,
     )
+
+
+@router.get("/audit-logs")
+def list_workspace_audit_logs(
+    cursor: Optional[str] = Query(default=None, max_length=512),
+    limit: int = Query(default=50, ge=1, le=200),
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Cursor-paginated audit events restricted to the authenticated workspace."""
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    cursor_time = cursor_id = None
+    if cursor:
+        try:
+            padded = cursor + ("=" * (-len(cursor) % 4))
+            cursor_time, cursor_id = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8").split("|", 1)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid audit cursor.")
+
+    with db_session() as conn:
+        _ensure_lead_audit_table(conn)
+        if cursor_time is None:
+            rows = conn.execute(
+                """
+                SELECT id, lead_id, field_name, old_value, new_value, actor_name, changed_at
+                FROM lead_audit_history
+                WHERE workspace_id = ?
+                ORDER BY changed_at DESC, id DESC
+                LIMIT ?
+                """,
+                (user["workspace_id"], limit + 1),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, lead_id, field_name, old_value, new_value, actor_name, changed_at
+                FROM lead_audit_history
+                WHERE workspace_id = ?
+                  AND (changed_at < ? OR (changed_at = ? AND id < ?))
+                ORDER BY changed_at DESC, id DESC
+                LIMIT ?
+                """,
+                (user["workspace_id"], cursor_time, cursor_time, cursor_id, limit + 1),
+            ).fetchall()
+
+    has_more = len(rows) > limit
+    items = [dict(row) for row in rows[:limit]]
+    next_cursor = None
+    if has_more and items:
+        last = items[-1]
+        token = f"{last['changed_at']}|{last['id']}".encode("utf-8")
+        next_cursor = base64.urlsafe_b64encode(token).decode("ascii").rstrip("=")
+    return {"items": items, "limit": limit, "next_cursor": next_cursor, "has_more": has_more}
+
+
+@router.post("/leads/{lead_id}/reveal-contact")
+def reveal_lead_contact(
+    lead_id: str,
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Reveal a lead's contact fields to its assigned rep and record the access event."""
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    role = str(user.get("role") or "").lower()
+    actor = str(user.get("full_name") or user.get("user_id") or "Workspace Operator")
+    now = datetime.now(timezone.utc).isoformat()
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT id, workspace_id, phone, email, assigned_owner FROM leads WHERE id = ? AND workspace_id = ?",
+            (lead_id, user["workspace_id"]),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Lead not found in workspace.")
+        assigned_owner = str(row["assigned_owner"] or "").strip().casefold()
+        if role not in {"owner", "admin"} and assigned_owner != actor.strip().casefold():
+            raise HTTPException(status_code=403, detail="Only the assigned rep or a workspace owner can reveal this contact.")
+        _ensure_lead_audit_table(conn)
+        conn.execute(
+            """
+            INSERT INTO lead_audit_history (
+                id, workspace_id, lead_id, field_name, old_value, new_value, actor_name, changed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                f"aud_{uuid.uuid4().hex[:10]}",
+                user["workspace_id"],
+                lead_id,
+                "contact_revealed",
+                "masked",
+                "revealed",
+                actor,
+                now,
+            ),
+        )
+        return {
+            "lead_id": lead_id,
+            "phone": row["phone"],
+            "email": row["email"],
+            "revealed": True,
+            "revealed_at": now,
+        }
 
 
 @router.get("/leads/{lead_id}/audit")
@@ -668,6 +862,8 @@ async def ingest_regional_webhook(
 
 @router.get("/cases")
 def list_cases(
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     authorization: Optional[str] = Header(default=None),
     valueos_access: Optional[str] = Cookie(default=None),
     x_tenant_id: Optional[str] = Header(default=None),
@@ -675,8 +871,8 @@ def list_cases(
     user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
     with db_session() as conn:
         rows = conn.execute(
-            "SELECT * FROM opportunity_cases WHERE workspace_id = ? ORDER BY updated_at DESC",
-            (user["workspace_id"],),
+            "SELECT * FROM opportunity_cases WHERE workspace_id = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+            (user["workspace_id"], limit, offset),
         ).fetchall()
     out = []
     for r in rows:

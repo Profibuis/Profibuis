@@ -11,10 +11,12 @@ from __future__ import annotations
 import os
 import re
 import time
+from io import BytesIO
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
 import httpx
+from PIL import Image
 
 
 class ImageGenCircuitBreaker:
@@ -49,6 +51,21 @@ class ImageGenCircuitBreaker:
 
 
 image_gen_breaker = ImageGenCircuitBreaker()
+
+
+def is_valid_sector_image(image_bytes: bytes, min_width: int = 800, min_height: int = 450) -> bool:
+    """Reject HTML/error payloads and low-resolution images before caching or serving."""
+    if not image_bytes or len(image_bytes) <= 18000:
+        return False
+    try:
+        with Image.open(BytesIO(image_bytes)) as image:
+            width, height = image.size
+            if width < min_width or height < min_height:
+                return False
+            image.verify()
+        return True
+    except Exception:
+        return False
 
 
 def build_architectural_prompt(business_clean: str) -> str:
@@ -90,16 +107,28 @@ def generate_realtime_sector_image(
     force_refresh: bool = False,
     hf_token: Optional[str] = None,
     transport: Optional[Callable[[str, str], Optional[Tuple[bytes, str]]]] = None,
+    cache_key: Optional[str] = None,
+    max_attempts: int = 2,
 ) -> Optional[Tuple[bytes, str, str]]:
-    """Uses fast HF Router (if HF_API_TOKEN set or test transport supplied) and caches cleanly."""
-    slug = re.sub(r"[^a-z0-9]+", "_", (business_clean or "business").lower()).strip("_")[:64] or "custom"
+    """Return a cached image or fetch a high-resolution image with bounded retries.
+
+    cache_key should be the normalized Sector Morph key (for example clinic),
+    so equivalent user phrases share the same image cache entry.
+    """
+    raw_key = cache_key or business_clean or "business"
+    slug = re.sub(r"[^a-z0-9]+", "_", raw_key.lower()).strip("_")[:64] or "custom"
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     if not force_refresh:
         for ext, ctype in (("jpg", "image/jpeg"), ("webp", "image/webp"), ("png", "image/png")):
             candidate = cache_dir / f"{slug}.{ext}"
-            if candidate.is_file() and candidate.stat().st_size > 18000:
-                return candidate.read_bytes(), ctype, "cached-studio"
+            try:
+                if candidate.is_file():
+                    cached_bytes = candidate.read_bytes()
+                    if is_valid_sector_image(cached_bytes):
+                        return cached_bytes, ctype, "cached-studio"
+            except OSError:
+                continue
 
     prompt = build_architectural_prompt(business_clean)
     token = (hf_token if hf_token is not None else (os.getenv("HF_API_TOKEN") or os.getenv("HF_TOKEN") or "")).strip()
@@ -109,25 +138,43 @@ def generate_realtime_sector_image(
     model_name = "hf-router/FLUX.1-schnell"
     if not image_gen_breaker.can_attempt(model_name):
         return None
-    try:
-        if transport is not None:
-            res = transport(model_name, prompt)
-        else:
-            with httpx.Client(timeout=8.0) as client:
-                r = client.post(
-                    "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell",
-                    headers={"Authorization": f"Bearer {token}"},
-                    json={"inputs": prompt},
-                )
-                ct = r.headers.get("content-type", "image/jpeg").split(";")[0].strip().lower()
-                res = (r.content, ct) if (r.status_code == 200 and ct.startswith("image/") and len(r.content) > 18000) else None
-        if res and len(res[0]) > 18000:
-            img_bytes, ctype = res
-            image_gen_breaker.record_success(model_name)
-            ext = "webp" if "webp" in ctype else ("png" if "png" in ctype else "jpg")
-            (cache_dir / f"{slug}.{ext}").write_bytes(img_bytes)
-            _enforce_cache_budget(cache_dir, max_files=60)
-            return img_bytes, ctype, model_name
-    except Exception:
-        image_gen_breaker.record_failure(model_name)
+
+    attempts = max(1, min(int(max_attempts), 3))
+    for attempt in range(attempts):
+        try:
+            if transport is not None:
+                res = transport(model_name, prompt)
+            else:
+                with httpx.Client(timeout=httpx.Timeout(8.0, connect=3.0)) as client:
+                    response = client.post(
+                        "https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell",
+                        headers={"Authorization": f"Bearer {token}"},
+                        json={"inputs": prompt},
+                    )
+                    content_type = response.headers.get("content-type", "image/jpeg").split(";")[0].strip().lower()
+                    if response.status_code == 200 and content_type.startswith("image/"):
+                        res = (response.content, content_type)
+                    else:
+                        res = None
+                        if response.status_code not in {408, 425, 429, 500, 502, 503, 504}:
+                            image_gen_breaker.record_failure(model_name)
+                            break
+
+            if res:
+                img_bytes, content_type = res
+                content_type = (content_type or "").split(";")[0].strip().lower()
+                if content_type.startswith("image/") and is_valid_sector_image(img_bytes):
+                    image_gen_breaker.record_success(model_name)
+                    extension = "webp" if "webp" in content_type else ("png" if "png" in content_type else "jpg")
+                    (cache_dir / f"{slug}.{extension}").write_bytes(img_bytes)
+                    _enforce_cache_budget(cache_dir, max_files=60)
+                    return img_bytes, content_type, model_name
+
+            image_gen_breaker.record_failure(model_name)
+        except Exception:
+            image_gen_breaker.record_failure(model_name)
+
+        if attempt + 1 < attempts:
+            time.sleep(0.15 * (attempt + 1))
+
     return None

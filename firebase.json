@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "public": ".",
+    "public": "frontend/out",
     "cleanUrls": true,
     "trailingSlash": false,
     "ignore": [

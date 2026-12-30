@@ -18,11 +18,9 @@ export function SunlitShell({ children, currency = 'INR', onCurrencyChange }: Su
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const navItems = [
-    { href: '/#platform', label: 'Platform' },
-    { href: '/#agents', label: 'AI Agents' },
-    { href: '/#why', label: `Why ${brand.name}` },
-    { href: '/#pricing', label: 'Pricing' },
-    { href: '/about', label: 'Founders' },
+    { href: '/#product', label: 'Product' },
+    { href: '/#agents', label: 'Agents' },
+    { href: '/#workflows', label: 'Workflows' },
   ];
 
   return (

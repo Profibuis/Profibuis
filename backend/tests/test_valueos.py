@@ -213,8 +213,8 @@ def test_05_auto_mcp_context_resolution(client):
 def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
     inr = client.get("/api/v1/billing/pricing?currency=INR").json()
     usd = client.get("/api/v1/billing/pricing?currency=USD").json()
-    assert [t["price"] for t in inr["tiers"]] == [999, 2500, 3500, 6500, 19500]
-    assert [t["price"] for t in usd["tiers"]] == [19, 49, 79, 149, 349]
+    assert [t["price"] for t in inr["tiers"]] == [599, 999, 1999, 2999, 0]
+    assert [t["price"] for t in usd["tiers"]] == [9, 15, 29, 45, 0]
 
     # Fixed-price refusal
     neg = client.post(
@@ -222,7 +222,7 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
         json={"question": "Can you give me a 30% discount or cheaper price?"},
     ).json()
     assert neg["fixed_price_enforced"] is True
-    assert neg["recommended_tier"] == "tier_0_trial"
+    assert neg["recommended_tier"] == "tier_1_starter"
     assert "999" in neg["answer"]
 
     # Checkout + 100% trial credit + GST PDF invoice < 1s
@@ -230,7 +230,7 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
         "/api/v1/billing/checkout",
         json={"tier_id": "tier_2_growth", "currency": "INR", "customer_name": "City Motors"},
     ).json()
-    assert chk["subtotal"] == 3500.0
+    assert chk["subtotal"] == 999.0
     assert chk["trial_credit_applied"] == 999.0
     assert chk["payment_provider"] == "razorpay_upi"
     assert chk["invoice_number"].startswith("PRF-")
@@ -1061,7 +1061,7 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
 
     by_name = {p.name: p for p in DEFAULT_PROVIDERS}
     assert by_name["OpenRouter"].model == "openrouter/qwen/qwen-2.5-72b-instruct:free"
-    assert by_name["Local Fallback"].model == "ollama/qwen2.5:3b"
+    assert by_name["Local Fallback"].model == "ollama/qwen3.5:9b"
 
     mt1 = client.post(
         "/api/v1/teri/chat",
@@ -1098,7 +1098,7 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
         json={"message": "Which plan should I pick for 8 users?", "mode": "public", "currency": "INR"},
     )
     assert plan_rec.status_code == 200
-    assert "Growth" in plan_rec.json()["reply"] and "3,500" in plan_rec.json()["reply"]
+    assert "Growth" in plan_rec.json()["reply"] and "999" in plan_rec.json()["reply"]
 
     bridge_q = client.post(
         "/api/v1/teri/chat",
@@ -1276,8 +1276,13 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
     seen_models = []
 
     def _mock_hf_router(model_name: str, prompt_text: str):
+        from io import BytesIO
+        from PIL import Image
+
         seen_models.append(model_name)
-        return b"\xff\xd8\xff\xe0" + (b"\x00" * 20000), "image/jpeg"
+        buffer = BytesIO()
+        Image.effect_noise((1024, 576), 82).convert("RGB").save(buffer, format="JPEG", quality=92)
+        return buffer.getvalue(), "image/jpeg"
 
     with tempfile.TemporaryDirectory() as td:
         gen_out = generate_realtime_sector_image(
@@ -1311,7 +1316,7 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
     assert multi_q.status_code == 200
     multi_body = multi_q.json()
     assert multi_body["intent_label"] == "Multi-Intent Executive Fusion"
-    assert "Growth" in multi_body["reply"] and "3,500" in multi_body["reply"]
+    assert "Growth" in multi_body["reply"] and "999" in multi_body["reply"]
     assert "Aegis™" in multi_body["reply"]
     assert multi_body["mini_preview"] is not None
     assert "dental" in multi_body["mini_preview"]["sector_label"].lower() or "clinic" in multi_body["mini_preview"]["sector_label"].lower()
@@ -1363,3 +1368,28 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
 
     assert _Path("frontend/public/manifest.webmanifest").is_file()
     assert _Path("frontend/public/sw.js").is_file()
+
+
+def test_oss_only_mode_never_uses_hosted_inference(monkeypatch):
+    from backend.app.llm_router import DEFAULT_PROVIDERS, LiteLLMModel
+
+    monkeypatch.setenv("OSS_ONLY_MODE", "true")
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
+    monkeypatch.setenv("HF_TOKEN", "test-key")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+
+    model = LiteLLMModel(providers=DEFAULT_PROVIDERS)
+    remote = [provider for provider in model.providers if not provider.optional_local]
+    assert all(model._is_provider_configured(provider) is False for provider in remote)
+
+
+def test_oss_only_mode_allows_explicit_test_transport():
+    from backend.app.llm_router import LiteLLMModel, ProviderSpec
+
+    model = LiteLLMModel(
+        providers=[ProviderSpec(name="Test", model="test/model", env_key="TEST_KEY")],
+        transport=lambda _spec, _messages: "test response",
+    )
+    assert model._is_provider_configured(model.providers[0]) is True

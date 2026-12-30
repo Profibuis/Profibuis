@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import sqlite3
 import uuid
@@ -9,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Header, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from backend.core.brand import get_brand_config, save_brand_override
@@ -854,8 +855,22 @@ def teri_feedback_route(
 
 
 class HitlItemRequest(BaseModel):
-    entity_type: str = Field(..., pattern="^(invoice|campaign)$")
+    entity_type: str = Field(..., pattern="^(invoice|campaign|message)$")
     entity_id: str = Field(..., min_length=3, max_length=64)
+
+
+class ApprovalSummaryPatch(BaseModel):
+    summary: Optional[str] = Field(default=None, min_length=3, max_length=2000)
+    draft_subject: Optional[str] = Field(default=None, max_length=240)
+    draft_body: Optional[str] = Field(default=None, min_length=1, max_length=8000)
+    expected_version: int = Field(..., ge=1)
+
+
+class ApprovalDraftRequest(BaseModel):
+    lead_id: str = Field(..., min_length=3, max_length=64)
+    channel: str = Field(default="whatsapp", pattern="^(email|whatsapp)$")
+    subject: str = Field(default="", max_length=240)
+    body: str = Field(..., min_length=1, max_length=8000)
 
 
 @router.get("/hitl/queue")
@@ -873,6 +888,242 @@ def list_hitl_queue(
     return [dict(r) for r in rows]
 
 
+@router.post("/approvals/drafts")
+def create_approval_draft(
+    body: ApprovalDraftRequest,
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Queue a server-reviewed follow-up draft; it is never sent by this route."""
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    lead_id = _enforce_cyber_firewall(body.lead_id, user["workspace_id"], request)
+    clean_subject = _enforce_cyber_firewall(body.subject, user["workspace_id"], request) if body.subject else ""
+    clean_body = _enforce_cyber_firewall(body.body, user["workspace_id"], request)
+    now = datetime.now(timezone.utc).isoformat()
+    approval_id = f"appr_{uuid.uuid4().hex[:12]}"
+    with db_session() as conn:
+        lead = conn.execute(
+            "SELECT id, name, company FROM leads WHERE id = ? AND workspace_id = ?",
+            (lead_id, user["workspace_id"]),
+        ).fetchone()
+        if not lead:
+            raise HTTPException(status_code=404, detail="Lead not found in this workspace.")
+        conn.execute(
+            """
+            INSERT INTO hitl_approval_queue (
+                id, workspace_id, entity_type, entity_id, summary, status,
+                approved_by, created_at, updated_at, version, draft_subject, draft_body
+            ) VALUES (?, ?, 'message', ?, ?, 'PENDING_APPROVAL', '', ?, ?, 1, ?, ?)
+            """,
+            (
+                approval_id,
+                user["workspace_id"],
+                approval_id,
+                f"{body.channel.title()} follow-up draft for {lead['company'] or lead['name']} (lead {lead_id})",
+                now,
+                now,
+                clean_subject,
+                clean_body,
+            ),
+        )
+        row = conn.execute(
+            "SELECT * FROM hitl_approval_queue WHERE id = ? AND workspace_id = ?",
+            (approval_id, user["workspace_id"]),
+        ).fetchone()
+    return dict(row)
+
+
+@router.get("/approvals")
+def list_approvals(
+    cursor: Optional[str] = Query(default=None, max_length=512),
+    limit: int = Query(default=50, ge=1, le=200),
+    status: Optional[str] = Query(default=None, max_length=40),
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Cursor-paginated Human-in-the-Loop queue scoped to the active workspace."""
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    cursor_time = cursor_id = None
+    if cursor:
+        try:
+            padded = cursor + ("=" * (-len(cursor) % 4))
+            cursor_time, cursor_id = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8").split("|", 1)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid approvals cursor.")
+
+    where = ["workspace_id = ?"]
+    params: List[Any] = [user["workspace_id"]]
+    if status:
+        allowed_statuses = {"PENDING_APPROVAL", "APPROVED", "SENT", "REJECTED"}
+        clean_status = status.upper()
+        if clean_status not in allowed_statuses:
+            raise HTTPException(status_code=400, detail="Unsupported approval status.")
+        where.append("status = ?")
+        params.append(clean_status)
+    if cursor_time is not None:
+        where.append("(updated_at < ? OR (updated_at = ? AND id < ?))")
+        params.extend([cursor_time, cursor_time, cursor_id])
+
+    with db_session() as conn:
+        rows = conn.execute(
+            "SELECT * FROM hitl_approval_queue WHERE " + " AND ".join(where)
+            + " ORDER BY updated_at DESC, id DESC LIMIT ?",
+            (*params, limit + 1),
+        ).fetchall()
+    has_more = len(rows) > limit
+    items = [dict(row) for row in rows[:limit]]
+    next_cursor = None
+    if has_more and items:
+        last = items[-1]
+        token = f"{last['updated_at']}|{last['id']}".encode("utf-8")
+        next_cursor = base64.urlsafe_b64encode(token).decode("ascii").rstrip("=")
+    # Attach server-owned invoice totals. Do not rely on client-side tax arithmetic.
+    with db_session() as conn:
+        for item in items:
+            if item.get("entity_type") == "invoice":
+                invoice = conn.execute(
+                    """
+                    SELECT id, invoice_number, tier_id, currency, subtotal, tax_rate,
+                           tax_amount, total_amount, approval_status, payment_status,
+                           customer_name
+                    FROM billing_invoices
+                    WHERE id = ? AND workspace_id = ?
+                    """,
+                    (item["entity_id"], user["workspace_id"]),
+                ).fetchone()
+                item["invoice"] = dict(invoice) if invoice else None
+            elif item.get("entity_type") == "campaign":
+                prospect = conn.execute(
+                    """
+                    SELECT id, company_name, contact_name, icp_score, verified_observation,
+                           approval_status, stage, touch_count
+                    FROM outreach_prospects
+                    WHERE id = ? AND workspace_id = ?
+                    """,
+                    (item["entity_id"], user["workspace_id"]),
+                ).fetchone()
+                item["campaign"] = dict(prospect) if prospect else None
+    return {"items": items, "limit": limit, "next_cursor": next_cursor, "has_more": has_more}
+
+
+@router.patch("/approvals/{approval_id}")
+def edit_approval_summary(
+    approval_id: str,
+    body: ApprovalSummaryPatch,
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Version-checked owner/manager edit of a pending approval and its draft content."""
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    if str(user.get("role") or "").lower() not in {"owner", "admin", "manager"}:
+        raise HTTPException(status_code=403, detail="Only an owner or manager can edit approval items.")
+    now = datetime.now(timezone.utc).isoformat()
+    with db_session() as conn:
+        current = conn.execute(
+            "SELECT * FROM hitl_approval_queue WHERE id = ? AND workspace_id = ?",
+            (approval_id, user["workspace_id"]),
+        ).fetchone()
+        if not current:
+            raise HTTPException(status_code=404, detail="Approval item not found.")
+        if current["status"] != "PENDING_APPROVAL":
+            raise HTTPException(status_code=409, detail="Only pending approvals can be edited.")
+        if int(current["version"] or 1) != body.expected_version:
+            raise HTTPException(status_code=409, detail="Approval changed since it was loaded; refresh before editing.")
+        summary = body.summary.strip() if body.summary is not None else current["summary"]
+        draft_subject = body.draft_subject.strip() if body.draft_subject is not None else current["draft_subject"]
+        draft_body = body.draft_body.strip() if body.draft_body is not None else current["draft_body"]
+        if not any(value is not None for value in (body.summary, body.draft_subject, body.draft_body)):
+            raise HTTPException(status_code=400, detail="Provide a summary or draft field to update.")
+        updated = conn.execute(
+            """
+            UPDATE hitl_approval_queue
+            SET summary = ?, draft_subject = ?, draft_body = ?,
+                version = version + 1, updated_at = ?
+            WHERE id = ? AND workspace_id = ? AND version = ? AND status = 'PENDING_APPROVAL'
+            """,
+            (summary, draft_subject, draft_body, now, approval_id, user["workspace_id"], body.expected_version),
+        )
+        if updated.rowcount != 1:
+            raise HTTPException(status_code=409, detail="Approval changed; refresh before editing.")
+        row = conn.execute(
+            "SELECT * FROM hitl_approval_queue WHERE id = ? AND workspace_id = ?",
+            (approval_id, user["workspace_id"]),
+        ).fetchone()
+    return dict(row)
+
+@router.post("/hitl/reject")
+def reject_hitl_item(
+    body: HitlItemRequest,
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Reject a pending invoice/campaign item without sending or activating it."""
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    role = str(user.get("role") or "").lower()
+    if role not in {"owner", "admin", "manager"}:
+        raise HTTPException(status_code=403, detail="Only an owner or manager can reject approval items.")
+    actor = str(user.get("full_name") or user.get("user_id") or "Workspace Manager")
+    now = datetime.now(timezone.utc).isoformat()
+    with db_session() as conn:
+        queue = conn.execute(
+            """
+            SELECT * FROM hitl_approval_queue
+            WHERE workspace_id = ? AND entity_type = ? AND entity_id = ?
+            """,
+            (user["workspace_id"], body.entity_type, body.entity_id),
+        ).fetchone()
+        if not queue:
+            raise HTTPException(status_code=404, detail="Approval item not found.")
+        if queue["status"] != "PENDING_APPROVAL":
+            raise HTTPException(status_code=409, detail="Only pending approvals can be rejected.")
+        if body.entity_type == "message":
+            pass
+        elif body.entity_type == "invoice":
+            invoice = conn.execute(
+                "SELECT id, approval_status FROM billing_invoices WHERE id = ? AND workspace_id = ?",
+                (body.entity_id, user["workspace_id"]),
+            ).fetchone()
+            if not invoice:
+                raise HTTPException(status_code=404, detail="Invoice not found.")
+            if invoice["approval_status"] != "PENDING_APPROVAL":
+                raise HTTPException(status_code=409, detail="Invoice is no longer pending approval.")
+            conn.execute(
+                "UPDATE billing_invoices SET approval_status = 'REJECTED' WHERE id = ? AND workspace_id = ?",
+                (body.entity_id, user["workspace_id"]),
+            )
+        else:
+            prospect = conn.execute(
+                "SELECT id, approval_status FROM outreach_prospects WHERE id = ? AND workspace_id = ?",
+                (body.entity_id, user["workspace_id"]),
+            ).fetchone()
+            if not prospect:
+                raise HTTPException(status_code=404, detail="Campaign prospect not found.")
+            if prospect["approval_status"] != "PENDING_APPROVAL":
+                raise HTTPException(status_code=409, detail="Campaign is no longer pending approval.")
+            conn.execute(
+                "UPDATE outreach_prospects SET approval_status = 'REJECTED', stage = 'approval_rejected' WHERE id = ? AND workspace_id = ?",
+                (body.entity_id, user["workspace_id"]),
+            )
+        conn.execute(
+            """
+            UPDATE hitl_approval_queue
+            SET status = 'REJECTED', approved_by = ?, updated_at = ?, version = version + 1
+            WHERE id = ? AND workspace_id = ? AND status = 'PENDING_APPROVAL'
+            """,
+            (actor, now, queue["id"], user["workspace_id"]),
+        )
+        rejected = conn.execute(
+            "SELECT * FROM hitl_approval_queue WHERE id = ? AND workspace_id = ?",
+            (queue["id"], user["workspace_id"]),
+        ).fetchone()
+    return dict(rejected)
+
+
 @router.post("/hitl/approve")
 def approve_hitl_item(
     body: HitlItemRequest,
@@ -885,6 +1136,25 @@ def approve_hitl_item(
 
     user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
     approver = user.get("full_name") or "Workspace Owner"
+    if body.entity_type == "message":
+        now = datetime.now(timezone.utc).isoformat()
+        with db_session() as conn:
+            result = conn.execute(
+                """
+                UPDATE hitl_approval_queue
+                SET status = 'APPROVED', approved_by = ?, updated_at = ?, version = version + 1
+                WHERE workspace_id = ? AND entity_type = 'message' AND entity_id = ?
+                  AND status = 'PENDING_APPROVAL'
+                """,
+                (approver, now, user["workspace_id"], body.entity_id),
+            )
+            if result.rowcount != 1:
+                raise HTTPException(status_code=404, detail="Pending message approval not found.")
+            row = conn.execute(
+                "SELECT * FROM hitl_approval_queue WHERE workspace_id = ? AND entity_type = 'message' AND entity_id = ?",
+                (user["workspace_id"], body.entity_id),
+            ).fetchone()
+        return dict(row)
     try:
         if body.entity_type == "invoice":
             return approve_invoice_hitl(body.entity_id, user["workspace_id"], approved_by=approver)
@@ -904,6 +1174,11 @@ def send_hitl_item(
     from ..services.growth_cadence import send_approved_outreach_hitl
 
     user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    if body.entity_type == "message":
+        raise HTTPException(
+            status_code=409,
+            detail="Message approval is recorded, but outbound delivery is disabled until a verified messaging provider is configured.",
+        )
     try:
         if body.entity_type == "invoice":
             return send_approved_invoice_hitl(body.entity_id, user["workspace_id"])

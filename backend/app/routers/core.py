@@ -30,6 +30,7 @@ from ..security import (
     create_access_token,
     create_refresh_token,
     decode_access_token,
+    decode_refresh_token,
     sanitize_html_xss,
     screen_malicious_input,
     verify_password,
@@ -232,13 +233,9 @@ def get_platform_meta() -> Dict[str, Any]:
         "agents": list_agent_roster(),
         "workspace": dict(ws) if ws else {},
         "telemetry": {
-            "median_qualification_latency": "1.4s",
-            "price_hallucination_rate": "0.0%",
-            "sector_morph_time": "<60s",
             "active_leads": lead_count,
             "opportunity_cases": case_count,
             "xray_traces": xray_count,
-            "badge": "Live Telemetry • Zero-Trust Hardened",
         },
     }
 
@@ -311,8 +308,8 @@ def refresh_auth(
 ) -> Dict[str, Any]:
     if not valueos_refresh:
         raise HTTPException(status_code=401, detail="Missing refresh token")
-    payload = decode_access_token(valueos_refresh)
-    if not payload or payload.get("typ") != "refresh":
+    payload = decode_refresh_token(valueos_refresh)
+    if not payload:
         raise HTTPException(status_code=401, detail="Invalid refresh token")
     claims = {
         "sub": payload["sub"],
@@ -616,7 +613,10 @@ def public_blueprint_preview(body: SectorMorphRequest, request: Request) -> Dict
     """Read-only public Sector Morph blueprint preview for the homepage Blueprint Creator."""
     clean_input = _enforce_cyber_firewall(body.business_input, "ws_public_preview", request)
     morphed = morph_sector(clean_input)
+    from urllib.parse import quote
     morphed["preview_only"] = True
+    # The image URL is served by the same FastAPI app (or the same-origin Pages proxy).
+    morphed["image_url"] = f"/api/v1/sector-morph/custom-image?business={quote(clean_input, safe='')}"
     return morphed
 
 
@@ -644,132 +644,69 @@ def run_sector_morph(
 def get_custom_sector_image(
     business: str = Query(default="Modern Business", min_length=1, max_length=120),
 ):
-    """Returns instant studio photography for major verticals, cached/HD Openverse landscape photos for novel sectors."""
+    """Return provider imagery when available, then a normalized disk cache, then a curated local asset."""
     import re
-    import urllib.parse
-    import httpx
+    import shutil
     from ..config import BASE_DIR
     from ..services.nlp_normalizer import autocorrect_query
-    from ..services.realtime_image_gen import generate_realtime_sector_image
-    from ..services.sector_morph import _select_niche_visual
+    from ..services.realtime_image_gen import (
+        _enforce_cache_budget,
+        generate_realtime_sector_image,
+        is_valid_sector_image,
+    )
+    from ..services.sector_morph import _select_niche_visual, morph_sector
 
     raw_clean = sanitize_html_xss(business or "").strip() or "Modern Business"
     clean, _ = autocorrect_query(raw_clean)
-    slug = re.sub(r"[^a-z0-9]+", "_", clean.lower()).strip("_")[:64] or "custom"
+    blueprint = morph_sector(clean)
+    raw_key = str(blueprint.get("sector_key") or clean)
+    sector_key = re.sub(r"[^a-z0-9]+", "_", raw_key.lower()).strip("_")[:64] or "custom"
     cache_dir = BASE_DIR / "data" / "custom_images"
-    cache_file = cache_dir / f"{slug}.jpg"
-    no_cache_headers = {"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"}
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_file = cache_dir / f"{sector_key}.jpg"
+    cache_headers = {"Cache-Control": "no-store"}
 
-    lower_clean = clean.lower()
-    curated_keywords = (
-        "nursery", "plant", "botanical", "garden", "florist", "flower", "greenhouse", "horticult", "landscap",
-        "real estate", "realestate", "realty", "property", "broker", "apartment", "housing", "villa", "builder",
-        "hotel", "resort", "hospitality", "homestay", "lodge", "travel", "tourism",
-        "food", "kitchen", "restaurant", "cafe", "bakery", "catering", "tiffin", "coffee", "bistro", "dining",
-        "chocolate", "confection", "dessert", "patisserie", "pastry", "cake", "gelato", "tea", "sweet",
-        "salon", "spa", "wellness", "beauty", "skincare", "fitness", "gym", "yoga", "pilates", "grooming", "hair",
-        "jewelry", "jewellery", "fashion", "retail", "apparel", "clothing", "garment", "bridal",
-        "logistics", "transport", "fleet", "courier", "shipping", "cargo", "warehouse", "supply", "manufact", "cnc", "factory",
-        "auto", "dealer", "dealership", "car", "motor", "vehicle", "showroom", "ev", "bike", "garage",
-        "clinic", "hospital", "doctor", "dental", "dentist", "pharmacy", "health", "medical", "physio", "vet", "pet", "optical",
-        "solar", "energy", "rooftop", "epc", "power", "electric", "construction", "architecture",
-        "saas", "agency", "software", "consulting", "legal", "accounting", "finance", "coaching", "academy",
+    # Tier 1: normalized disk cache first (under 50ms on a warm local filesystem),
+    # otherwise attempt the configured high-resolution image provider with bounded retries.
+    generated = generate_realtime_sector_image(
+        clean,
+        cache_dir=cache_dir,
+        cache_key=sector_key,
+        max_attempts=2,
     )
-
-    # 1. Instant (<15ms) bespoke 16:9 studio visuals for all curated business verticals
-    if any(re.search(rf"\b{re.escape(k)}", lower_clean) for k in curated_keywords):
-        rel = _select_niche_visual(clean).lstrip("/")
-        for root in (
-            BASE_DIR / "flutter_web" / "build" / "web",
-            BASE_DIR / "frontend" / "out",
-            BASE_DIR / "frontend" / "public",
-            BASE_DIR / "backend" / "static",
-        ):
-            candidate = root / rel
-            if candidate.is_file():
-                return FileResponse(str(candidate), media_type="image/jpeg", headers=no_cache_headers)
-
-    # 2. Fast cache hit or optional HF Router generation (only when HF_API_TOKEN is configured)
-    genai_res = generate_realtime_sector_image(clean, cache_dir=cache_dir)
-    if genai_res:
-        img_bytes, ctype, model_used = genai_res
+    if generated:
+        image_bytes, content_type, engine = generated
         return Response(
-            content=img_bytes,
-            media_type=ctype,
-            headers={**no_cache_headers, "X-GenAI-Engine": model_used},
+            content=image_bytes,
+            media_type=content_type,
+            headers={**cache_headers, "X-Image-Source": engine},
         )
 
-    # 3. High-resolution (>=1000px wide landscape) Openverse photo search for novel unlisted sectors
-    generic_modifiers = {"modern", "custom", "artisanal", "luxury", "boutique", "shop", "store", "business", "center", "centre", "service", "services", "studio", "the", "and", "for"}
-    raw_terms = [w for w in re.findall(r"[a-z]{3,}", lower_clean)]
-    must_terms = {w for w in raw_terms if w not in generic_modifiers} or set(raw_terms)
-    bad_terms = {
-        "logo", "icon", "diagram", "chart", "map", "cemetery", "grave", "ruin", "black and white",
-        "sketch", "cartoon", "baby", "infant", "crib", "nude", "nsfw", "naked", "underwear",
-        "bikini", "lingerie", "statue", "museum", "exposition", "historic", "1900", "antique",
-        "portrait", "selfie", "meme", "screenshot", "abandoned", "vintage", "monochrome",
-        "illustration", "vector", "clipart", "drawing", "painting", "3d", "render",
-    }
-
-    try:
-        search_queries = [f"{clean} modern interior", clean]
-        with httpx.Client(timeout=3.5, follow_redirects=True, headers={"User-Agent": "ProfibuisBot/2.0"}) as client:
-            for sq in search_queries:
-                ov_url = (
-                    f"https://api.openverse.org/v1/images/?q={urllib.parse.quote(sq)}"
-                    "&page_size=15&aspect_ratio=wide&size=large&mature=false"
-                )
-                ov = client.get(ov_url)
-                if ov.status_code != 200:
-                    continue
-                results = ov.json().get("results") or []
-                scored_candidates = []
-                required_hits = 2 if len(must_terms) >= 2 else 1
-                for item in results:
-                    w = int(item.get("width") or 0)
-                    h = int(item.get("height") or 0)
-                    if w < 800 or h < 450 or w <= h:
-                        continue
-                    title_txt = str(item.get("title") or "").lower()
-                    tag_txt = " ".join(str(t.get("name") or "") for t in (item.get("tags") or [])).lower()
-                    hay = f"{title_txt} {tag_txt}"
-                    if any(b in hay for b in bad_terms if b not in lower_clean):
-                        continue
-                    keyword_hits = sum(1 for m in must_terms if m in hay)
-                    exact_phrase = lower_clean in hay
-                    if not exact_phrase and keyword_hits < required_hits:
-                        continue
-                    rel_score = (10 if exact_phrase else 0) + keyword_hits * 4 + (2 if w >= 1200 else 0)
-                    scored_candidates.append((rel_score, item))
-
-                scored_candidates.sort(key=lambda pair: pair[0], reverse=True)
-                for _, item in scored_candidates[:3]:
-                    for candidate_url in (item.get("url"), item.get("thumbnail")):
-                        if not candidate_url:
-                            continue
-                        try:
-                            img_r = client.get(candidate_url, timeout=2.5)
-                            ct = img_r.headers.get("content-type", "").lower()
-                            if img_r.status_code == 200 and ct.startswith("image/") and "svg" not in ct and len(img_r.content) > 18000:
-                                cache_dir.mkdir(parents=True, exist_ok=True)
-                                cache_file.write_bytes(img_r.content)
-                                return Response(content=img_r.content, media_type=ct.split(";")[0], headers=no_cache_headers)
-                        except Exception:
-                            continue
-    except Exception:
-        pass
-
-    rel = _select_niche_visual(clean).lstrip("/")
-    for root in (
-        BASE_DIR / "flutter_web" / "build" / "web",
-        BASE_DIR / "frontend" / "out",
+    # A configured Openverse fallback is age fallback. Persist it under the same canonical
+    # cache key so every subsequent morph for this sector resolves through the fast cache path.
+    fallback_rel = _select_niche_visual(clean).lstrip("/")
+    roots = (
         BASE_DIR / "frontend" / "public",
+        BASE_DIR / "frontend" / "out",
         BASE_DIR / "backend" / "static",
-    ):
-        candidate = root / rel
-        if candidate.is_file():
-            return FileResponse(str(candidate), media_type="image/jpeg", headers=no_cache_headers)
-    raise HTTPException(status_code=404, detail="Niche visual not found")
+        BASE_DIR / "flutter_web" / "build" / "web",
+    )
+    fallback = next((root / fallback_rel for root in roots if (root / fallback_rel).is_file()), None)
+    if fallback is None:
+        fallback_rel = "images/hero-executive.jpg"
+        fallback = next((root / fallback_rel for root in roots if (root / fallback_rel).is_file()), None)
+    if fallback is None:
+        raise HTTPException(status_code=503, detail="No local Sector Morph image asset is available.")
+
+    # Keep the fallback durable and warm for subsequent requests.
+    if not cache_file.is_file():
+        shutil.copyfile(fallback, cache_file)
+    _enforce_cache_budget(cache_dir, max_files=60)
+    return FileResponse(
+        str(cache_file),
+        media_type="image/jpeg",
+        headers={**cache_headers, "X-Image-Source": "curated-local-fallback"},
+    )
 
 
 @router.get("/sector-active")
@@ -791,6 +728,16 @@ def get_active_sector(
     data = morph_sector(ws["sector_key"] if ws else "dealership")
     data["sector_locked"] = bool(ws["sector_locked"]) if ws else False
     return data
+
+
+@router.get("/blueprints/active")
+def get_active_blueprint(
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Canonical blueprint route name; delegates to the existing tenant-scoped sector lookup."""
+    return get_active_sector(authorization, valueos_access, x_tenant_id)
 
 
 @router.post("/sector-custom")

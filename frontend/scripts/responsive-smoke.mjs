@@ -1,0 +1,105 @@
+import { chromium } from 'playwright';
+
+const errors = [];
+const browser = await chromium.launch({ headless: true });
+const results = [];
+
+async function runViewport(path, width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const notFoundResources = [];
+  page.on('response', (response) => {
+    if (response.status() === 404) notFoundResources.push(response.url());
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console@${path}@${width}: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => errors.push(`pageerror@${path}@${width}: ${error.message}`));
+
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const pathname = url.pathname;
+    const method = request.method();
+    let body = {};
+
+    if (pathname.endsWith('/billing/pricing')) {
+      body = { tiers: [
+        { name: 'Basic', price: 599, highlights: ['Core CRM'] },
+        { name: 'Growth', price: 999, highlights: ['Growing teams'] },
+        { name: 'Professional', price: 1999, highlights: ['Workflow'] },
+        { name: 'Business', price: 2999, highlights: ['Multi-team'] },
+        { name: 'Enterprise', price: 0, highlights: ['Custom quote'] },
+      ] };
+    } else if (pathname.endsWith('/public/blueprint-preview')) {
+      body = {
+        sector_label: 'Solar EPC',
+        stages: ['New enquiry', 'Site visit', 'Proposal', 'Approved'],
+        fields: ['Project size', 'Roof area', 'Grid status'],
+        client_bot: { bot_name: 'Solar Concierge', bot_role: 'Solar EPC qualification' },
+        image_url: '/images/niche-solar.jpg',
+        visual_image: '/images/niche-solar.jpg',
+      };
+    } else if (pathname.endsWith('/blueprints/active')) {
+      body = {
+        sector_label: 'Solar EPC',
+        sector_key: 'solar',
+        stages: ['New enquiry', 'Site visit', 'Proposal', 'Approved'],
+        fields: ['Project size', 'Roof area', 'Grid status'],
+      };
+    } else if (pathname.endsWith('/deals')) {
+      body = { items: [], total: 0, limit: 60, offset: 0, has_more: false };
+    } else if (pathname.endsWith('/leads')) {
+      body = [];
+    } else if (pathname.endsWith('/approvals') || pathname.endsWith('/audit-logs')) {
+      body = { items: [], limit: 50, next_cursor: null, has_more: false };
+    } else if (pathname.endsWith('/enterprise/workflows')) {
+      body = [];
+    } else if (pathname.endsWith('/meta')) {
+      body = { product_name: 'Profibuis', agents: [] };
+    } else if (pathname.endsWith('/teri/chat')) {
+      body = { reply: 'Sample task completed. Review the output before taking action.' };
+    } else if (pathname.endsWith('/onboarding/status')) {
+      body = { sector_locked: false, sector_config: null };
+    } else if (pathname.endsWith('/brand')) {
+      body = { name: 'Profibuis', tagline: 'Industry-aware CRM', domain: 'profibuis.com' };
+    } else {
+      body = {};
+    }
+
+    if (method === 'GET' || method === 'HEAD') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    } else {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    }
+  });
+
+  await page.goto(`http://127.0.0.1:4173${path}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+  const dimensions = await page.evaluate(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+    documentWidth: document.documentElement.scrollWidth,
+    bodyWidth: document.body.scrollWidth,
+    documentHeight: document.documentElement.scrollHeight,
+  }));
+  const overflow = dimensions.documentWidth > width + 1 || dimensions.bodyWidth > width + 1;
+  results.push({ path, viewport: `${width}x${height}`, ...dimensions, horizontalOverflow: overflow, notFoundResources });
+  if (overflow) errors.push(`overflow@${path}@${width}: document=${dimensions.documentWidth}, body=${dimensions.bodyWidth}`);
+  if (notFoundResources.length) errors.push(`404@${path}@${width}: ${notFoundResources.join(', ')}`);
+  await page.close();
+}
+
+try {
+  await runViewport('/', 1440, 900);
+  await runViewport('/', 380, 844);
+  await runViewport('/dashboard/', 1440, 900);
+  await runViewport('/dashboard/', 380, 844);
+} finally {
+  await browser.close();
+}
+
+console.log('RESPONSIVE_BROWSER_RESULTS=' + JSON.stringify(results));
+if (errors.length) {
+  console.error('RESPONSIVE_BROWSER_ERRORS=' + JSON.stringify(errors, null, 2));
+  process.exit(1);
+}

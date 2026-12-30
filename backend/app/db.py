@@ -439,7 +439,10 @@ CREATE TABLE IF NOT EXISTS hitl_approval_queue (
     status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL',
     approved_by TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    draft_subject TEXT NOT NULL DEFAULT '',
+    draft_body TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS processed_webhook_events (
@@ -452,11 +455,14 @@ CREATE TABLE IF NOT EXISTS processed_webhook_events (
 
 CREATE INDEX IF NOT EXISTS idx_leads_ws_stage ON leads (workspace_id, stage);
 CREATE INDEX IF NOT EXISTS idx_leads_ws_created ON leads (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_leads_ws_updated ON leads (workspace_id, updated_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_teri_memory_ws ON teri_learning_memory (workspace_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_hitl_ws_status ON hitl_approval_queue (workspace_id, status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_hitl_ws_updated ON hitl_approval_queue (workspace_id, updated_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_ws_email ON leads (workspace_id, email);
 CREATE INDEX IF NOT EXISTS idx_cases_ws_status ON opportunity_cases (workspace_id, status);
 CREATE INDEX IF NOT EXISTS idx_cases_ws_created ON opportunity_cases (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cases_ws_updated ON opportunity_cases (workspace_id, updated_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_messages_ws_created ON lead_messages (workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_xray_ws_created ON agent_xray_logs (workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_playbooks_ws_created ON tenant_playbooks (workspace_id, created_at DESC);
@@ -488,6 +494,13 @@ def sync_lead_fts(conn: sqlite3.Connection, lead_row: Dict[str, Any]) -> None:
 def init_db(db_path: Optional[str] = None) -> None:
     with db_session(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        approval_columns = {row["name"] for row in conn.execute("PRAGMA table_info(hitl_approval_queue)").fetchall()}
+        if "version" not in approval_columns:
+            conn.execute("ALTER TABLE hitl_approval_queue ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
+        if "draft_subject" not in approval_columns:
+            conn.execute("ALTER TABLE hitl_approval_queue ADD COLUMN draft_subject TEXT NOT NULL DEFAULT ''")
+        if "draft_body" not in approval_columns:
+            conn.execute("ALTER TABLE hitl_approval_queue ADD COLUMN draft_body TEXT NOT NULL DEFAULT ''")
         # Safe additive migrations for existing DB files
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(workspaces)").fetchall()}
         if "sector_locked" not in cols:

@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app.db import init_db, db_session
+from backend.app.main import app
+from backend.app.security import create_access_token
+
+
+@pytest.fixture
+def api_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    db_file = tmp_path / "agentic-workspace.db"
+    monkeypatch.setenv("DATABASE_PATH", str(db_file))
+    import backend.app.config as config_module
+    import backend.app.db as db_module
+    original = config_module.get_settings
+
+    def patched_settings():
+        settings = original()
+        settings.database_path = str(db_file)
+        return settings
+
+    monkeypatch.setattr(config_module, "get_settings", patched_settings)
+    monkeypatch.setattr(db_module, "get_settings", patched_settings)
+    init_db(str(db_file))
+
+    client = TestClient(app)
+    access = create_access_token({
+        "sub": "usr_ashwin",
+        "workspace_id": "ws_demo",
+        "role": "owner",
+        "full_name": "Ashwin G",
+        "email": "ashwin@example.invalid",
+    })
+    client.headers.update({"Authorization": "Bearer " + access})
+    yield client, db_file
+    client.close()
+
+
+def test_workspace_pagination_routes_are_authenticated_and_workspace_scoped(api_client):
+    client, _ = api_client
+    leads = client.get("/api/v1/leads?limit=1&offset=0")
+    assert leads.status_code == 200, leads.text
+    assert isinstance(leads.json(), list)
+    assert len(leads.json()) <= 1
+
+    deals = client.get("/api/v1/deals?limit=2&offset=0")
+    assert deals.status_code == 200, deals.text
+    assert deals.json()["limit"] == 2
+    assert isinstance(deals.json()["items"], list)
+
+    approvals = client.get("/api/v1/approvals?limit=5")
+    assert approvals.status_code == 200, approvals.text
+    assert approvals.json()["limit"] == 5
+
+    audit = client.get("/api/v1/audit-logs?limit=5")
+    assert audit.status_code == 200, audit.text
+    assert audit.json()["limit"] == 5
+
+    blueprint = client.get("/api/v1/blueprints/active")
+    assert blueprint.status_code == 200, blueprint.text
+    assert blueprint.json().get("sector_key")
+
+
+def test_reveal_contact_requires_workspace_lead_and_records_non_pii_audit(api_client):
+    client, db_file = api_client
+    with db_session(str(db_file)) as conn:
+        conn.execute(
+            "UPDATE leads SET assigned_owner = 'Ashwin G' WHERE id = 'lead_01' AND workspace_id = 'ws_demo'"
+        )
+        row = conn.execute(
+            "SELECT phone, email FROM leads WHERE id = 'lead_01' AND workspace_id = 'ws_demo'"
+        ).fetchone()
+    assert row is not None
+
+    response = client.post("/api/v1/leads/lead_01/reveal-contact")
+    assert response.status_code == 200, response.text
+    assert response.json()["revealed"] is True
+    assert response.json()["phone"] == row["phone"]
+    assert response.json()["email"] == row["email"]
+
+    with db_session(str(db_file)) as conn:
+        event = conn.execute(
+            """
+            SELECT field_name, old_value, new_value
+            FROM lead_audit_history
+            WHERE workspace_id = 'ws_demo' AND lead_id = 'lead_01'
+            ORDER BY changed_at DESC LIMIT 1
+            """
+        ).fetchone()
+    assert event is not None
+    assert event["field_name"] == "contact_revealed"
+    assert event["old_value"] == "masked"
+    assert event["new_value"] == "revealed"
+    assert row["phone"] not in event["old_value"]
+    assert row["phone"] not in event["new_value"]
+
+
+def test_message_draft_is_versioned_and_human_approval_controls_release(api_client):
+    client, _ = api_client
+    created = client.post(
+        "/api/v1/approvals/drafts",
+        json={
+            "lead_id": "lead_01",
+            "channel": "whatsapp",
+            "subject": "",
+            "body": "Hello, this is a review-ready follow-up draft.",
+        },
+    )
+    assert created.status_code == 200, created.text
+    item = created.json()
+    assert item["entity_type"] == "message"
+    assert item["status"] == "PENDING_APPROVAL"
+    assert item["version"] == 1
+    assert item["draft_body"] == "Hello, this is a review-ready follow-up draft."
+
+    changed = client.patch(
+        "/api/v1/approvals/" + item["id"],
+        json={"summary": "Updated draft summary", "expected_version": 1},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["version"] == 2
+    assert changed.json()["summary"] == "Updated draft summary"
+
+    stale = client.patch(
+        "/api/v1/approvals/" + item["id"],
+        json={"summary": "Stale update", "expected_version": 1},
+    )
+    assert stale.status_code == 409
+
+    queue = client.get("/api/v1/approvals?limit=20")
+    assert queue.status_code == 200
+    assert any(row["id"] == item["id"] and row["draft_body"] == item["draft_body"] for row in queue.json()["items"])
+
+    approved = client.post(
+        "/api/v1/hitl/approve",
+        json={"entity_type": "message", "entity_id": item["entity_id"]},
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "APPROVED"
+
+    # Approval is intentionally separate from outbound delivery.
+    sent = client.post(
+        "/api/v1/hitl/send",
+        json={"entity_type": "message", "entity_id": item["entity_id"]},
+    )
+    assert sent.status_code == 409
+
+
+def test_message_draft_can_be_rejected_without_delivery(api_client):
+    client, _ = api_client
+    created = client.post(
+        "/api/v1/approvals/drafts",
+        json={"lead_id": "lead_01", "channel": "whatsapp", "body": "Review then decide."},
+    )
+    assert created.status_code == 200
+    item = created.json()
+    rejected = client.post(
+        "/api/v1/hitl/reject",
+        json={"entity_type": "message", "entity_id": item["entity_id"]},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "REJECTED"
+
+
+def test_sales_rep_cannot_escalate_role_override_to_reveal_pii(api_client):
+    client, _ = api_client
+    rep_token = create_access_token({
+        "sub": "usr_rep",
+        "workspace_id": "ws_demo",
+        "role": "rep",
+        "full_name": "Sales Representative",
+        "email": "rep@example.invalid",
+    })
+    client.headers.update({"Authorization": "Bearer " + rep_token})
+
+    masked = client.get("/api/v1/leads?limit=1")
+    assert masked.status_code == 200, masked.text
+    assert masked.json()
+    assert masked.json()[0]["pii_masked"] is True
+
+    escalated = client.get("/api/v1/leads?limit=1&role_override=owner")
+    assert escalated.status_code == 403
+
+    # An unaffiliated rep cannot reveal a lead assigned to another team member.
+    reveal = client.post("/api/v1/leads/lead_01/reveal-contact")
+    assert reveal.status_code == 403
+
+
+def test_workflow_list_toggle_and_run_support_browser_cookie_session(api_client):
+    client, _ = api_client
+    access = client.headers.pop("Authorization").split(" ", 1)[1]
+    client.cookies.set("valueos_access", access)
+    client.cookies.set("valueos_csrf", "workflow-csrf")
+    listed = client.get("/api/v1/enterprise/workflows")
+    assert listed.status_code == 200, listed.text
+    assert listed.json()
+    workflow_id = listed.json()[0]["id"]
+
+    toggled = client.patch(
+        f"/api/v1/enterprise/workflows/{workflow_id}/active",
+        json={"active": False},
+        headers={"X-CSRF-Token": "workflow-csrf"},
+    )
+    assert toggled.status_code == 200, toggled.text
+    assert int(toggled.json()["active"]) == 0
+
+    run = client.post(
+        f"/api/v1/enterprise/workflows/{workflow_id}/run",
+        headers={"X-CSRF-Token": "workflow-csrf"},
+    )
+    assert run.status_code == 200, run.text
+    assert run.json()["status"] == "completed"
+
+    # Restore the workflow to its original enabled state for other tests.
+    restored = client.patch(
+        f"/api/v1/enterprise/workflows/{workflow_id}/active",
+        json={"active": True},
+        headers={"X-CSRF-Token": "workflow-csrf"},
+    )
+    assert restored.status_code == 200, restored.text
