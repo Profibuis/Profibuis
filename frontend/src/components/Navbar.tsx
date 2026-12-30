@@ -32,6 +32,7 @@ export function Navbar() {
 
   const navLinks = [
     { label: 'Product', href: '/#product' },
+    { label: 'Modules', href: '/#modules' },
     { label: 'Agents', href: '/#agents' },
     { label: 'Workflows', href: '/#workflows' },
   ];
