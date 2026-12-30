@@ -20,7 +20,7 @@ from ..security import (
     screen_malicious_input,
 )
 from ..services.auto_mcp import resolve_auto_mcp
-from ..services.billing import create_checkout_session, get_pricing_catalog
+from ..services.billing import create_checkout_session, get_pricing_catalog, get_tier_by_id
 from ..services.growth_cadence import (
     dispatch_dignity_touch,
     process_inbound_opt_out,
@@ -627,7 +627,9 @@ class DigitalTwinAgent(BaseValueOSAgent):
         recoverable_rate = round(leakage_rate * 0.65, 3)
         monthly_leakage = round(monthly_leads * avg_deal_value * 0.12 * leakage_rate, 2)
         monthly_recoverable = round(monthly_leakage * 0.68, 2)
-        tier_cost = 3500.0 if currency == "INR" else 79.0
+        growth_tier = get_tier_by_id("tier_growth")
+        growth_prices = growth_tier["prices"]
+        tier_cost = float(growth_prices.get(currency.upper(), growth_prices["USD"]))
         roi_multiple = round(monthly_recoverable / max(1.0, tier_cost), 1)
         result = {
             "currency": currency,
@@ -679,7 +681,7 @@ class AutonomousMarketingSwarm(BaseValueOSAgent):
         copy = (
             f"{offer_headline} — Built for {sector_label}. Switch from Manual Spreadsheets & Fragmented Tools "
             "or Legacy Per-Seat Software to Profibuis: 60-second sector setup, sub-2s WhatsApp lead qualification, "
-            "and fixed flat plans starting at ₹999 / $19 for a 14-day Live Pilot Trial."
+            "paid plans from ₹599 / $9 per month, plus a 14-day Pilot Trial at ₹999 / $19 credited on upgrade."
         )
         assert_brand_safe(copy)
         self.record_xray(
