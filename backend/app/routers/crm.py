@@ -303,14 +303,13 @@ def update_deal_stage(
 
 @router.get("/leads/export-csv")
 def export_leads_csv_dlp(
-    role_override: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     valueos_access: Optional[str] = Cookie(default=None),
     x_tenant_id: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
     """Anti-Poaching DLP: Blocks bulk CSV export for non-admin/rep roles."""
     user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
-    effective_role = (role_override or user["role"]).lower()
+    effective_role = str(user["role"]).lower()
     if effective_role not in {"owner", "admin"}:
         raise HTTPException(
             status_code=403,
@@ -329,13 +328,12 @@ def export_leads_csv_dlp(
 @router.get("/leads/{lead_id}")
 def get_lead_detail(
     lead_id: str,
-    role_override: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None),
     valueos_access: Optional[str] = Cookie(default=None),
     x_tenant_id: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
     user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
-    effective_role = role_override or user["role"]
+    effective_role = str(user["role"])
     with db_session() as conn:
         row = conn.execute(
             "SELECT * FROM leads WHERE id = ? AND workspace_id = ?",
