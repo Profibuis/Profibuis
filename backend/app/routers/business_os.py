@@ -973,6 +973,10 @@ def list_approvals(
             + " ORDER BY updated_at DESC, id DESC LIMIT ?",
             (*params, limit + 1),
         ).fetchall()
+        pending_total = int(conn.execute(
+            "SELECT COUNT(*) FROM hitl_approval_queue WHERE workspace_id = ? AND status = 'PENDING_APPROVAL'",
+            (user["workspace_id"],),
+        ).fetchone()[0])
     has_more = len(rows) > limit
     items = [dict(row) for row in rows[:limit]]
     next_cursor = None
@@ -1006,7 +1010,13 @@ def list_approvals(
                     (item["entity_id"], user["workspace_id"]),
                 ).fetchone()
                 item["campaign"] = dict(prospect) if prospect else None
-    return {"items": items, "limit": limit, "next_cursor": next_cursor, "has_more": has_more}
+    return {
+        "items": items,
+        "limit": limit,
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+        "pending_total": pending_total,
+    }
 
 
 @router.patch("/approvals/{approval_id}")
