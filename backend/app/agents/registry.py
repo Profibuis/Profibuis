@@ -742,9 +742,9 @@ class ClientOpsSwarm(BaseValueOSAgent):
         q = (question or "").strip()
         if detect_discount_request(q):
             answer = (
-                "Profibuis enforces global fixed pricing with zero negotiation and zero per-seat penalties. "
-                "We never discount plans arbitrarily; instead, you can start with our risk-free 14-day Live Pilot Trial "
-                "at ₹999 / $19, which is 100% credited when you upgrade to Tier 1–4."
+                "Profibuis uses transparent fixed monthly pricing and does not offer arbitrary discounts. "
+                "Published plans are Basic ₹599, Growth ₹999, Professional ₹1,999 and Business ₹2,999 per month; "
+                "Enterprise is custom quoted. The team-size advisor can recommend the lowest suitable plan."
             )
             self.record_xray(
                 workspace_id=workspace_id,
@@ -755,7 +755,7 @@ class ClientOpsSwarm(BaseValueOSAgent):
                 output_summary=answer,
                 db_path=db_path,
             )
-            return {"answer": answer, "fixed_price_enforced": True, "recommended_tier": "tier_0_trial"}
+            return {"answer": answer, "fixed_price_enforced": True, "recommended_tier": "tier_1_starter"}
 
         with db_session(db_path) as conn:
             total_leads = conn.execute("SELECT COUNT(*) FROM leads WHERE workspace_id = ?", (workspace_id,)).fetchone()[0]
