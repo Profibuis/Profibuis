@@ -305,8 +305,9 @@ def login(body: LoginRequest, request: Request, response: Response) -> Dict[str,
         max_age=604800,
     )
     return {
+        # The refresh token is deliberately only delivered as an HttpOnly cookie.
+        # Access token remains in the response for non-browser bearer clients.
         "access_token": access_token,
-        "refresh_token": refresh_token,
         "csrf_token": csrf_token,
         "token_type": "bearer",
         "expires_in": 900,
@@ -332,12 +333,21 @@ def refresh_auth(
     required = ("sub", "workspace_id", "role", "jti", "exp")
     if not payload or any(not payload.get(key) for key in required):
         raise HTTPException(status_code=401, detail="Invalid refresh token")
+    # Revalidate the principal on every refresh so deleted users and changed
+    # workspace roles cannot keep minting sessions from stale JWT claims.
+    with db_session() as conn:
+        user = conn.execute(
+            "SELECT id, workspace_id, role, full_name, email FROM users WHERE id = ? AND workspace_id = ?",
+            (payload["sub"], payload["workspace_id"]),
+        ).fetchone()
+    if not user:
+        raise HTTPException(status_code=401, detail="User account no longer exists.")
     claims = {
-        "sub": payload["sub"],
-        "workspace_id": payload["workspace_id"],
-        "role": payload["role"],
-        "full_name": payload.get("full_name", ""),
-        "email": payload.get("email", ""),
+        "sub": user["id"],
+        "workspace_id": user["workspace_id"],
+        "role": user["role"],
+        "full_name": user["full_name"],
+        "email": user["email"],
     }
     new_access = create_access_token(claims, expires_seconds=900)
     new_refresh = create_refresh_token(claims, expires_seconds=604800)
