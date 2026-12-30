@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from backend.core.brand import get_brand_config
-from ..config import PRICING_TIERS, SUPPORTED_CURRENCIES
+from ..config import INTERNAL_TRIAL_TIER, LEGACY_TIER_ALIASES, PRICING_TIERS, SUPPORTED_CURRENCIES
 from ..db import db_session
 
 
@@ -62,8 +62,11 @@ def get_pricing_catalog(currency: str = "INR") -> Dict[str, Any]:
 
 
 def get_tier_by_id(tier_id: str) -> Dict[str, Any]:
+    if tier_id == "tier_0_trial":
+        return INTERNAL_TRIAL_TIER
+    canonical_id = LEGACY_TIER_ALIASES.get(tier_id, tier_id)
     for tier in PRICING_TIERS:
-        if tier["id"] == tier_id:
+        if tier["id"] == canonical_id:
             return tier
     raise ValueError(f"Unknown tier_id: {tier_id}")
 
@@ -79,6 +82,9 @@ def create_checkout_session(
     db_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     tier = get_tier_by_id(tier_id)
+    canonical_tier_id = str(tier["id"])
+    if tier.get("billing_cycle") == "custom":
+        raise ValueError("Enterprise plans require a scoped proposal and cannot be self-checked-out.")
     curr = currency.upper() if currency.upper() in SUPPORTED_CURRENCIES else "USD"
     curr_meta = SUPPORTED_CURRENCIES[curr]
     chosen_provider = provider or ("razorpay_upi" if curr == "INR" else "stripe")
@@ -88,7 +94,7 @@ def create_checkout_session(
 
     with db_session(db_path) as conn:
         ws = conn.execute("SELECT * FROM workspaces WHERE id = ?", (workspace_id,)).fetchone()
-        if ws and apply_trial_credit and tier_id != "tier_0_trial":
+        if ws and apply_trial_credit and canonical_tier_id != "tier_0_trial":
             if curr == "INR":
                 credit = min(subtotal, float(ws["trial_credit_inr"] or 0.0))
             elif curr == "USD":
@@ -124,7 +130,7 @@ def create_checkout_session(
                 inv_id,
                 workspace_id,
                 inv_num,
-                tier_id,
+                canonical_tier_id,
                 curr,
                 subtotal,
                 tax_rate,
@@ -151,7 +157,7 @@ def create_checkout_session(
     return {
         "invoice_id": inv_id,
         "invoice_number": inv_num,
-        "tier_id": tier_id,
+        "tier_id": canonical_tier_id,
         "tier_name": tier["name"],
         "currency": curr,
         "symbol": curr_meta["symbol"],
