@@ -2,6 +2,27 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError, apiFetch, formatMoney, getApiBase, getCsrfToken } from '@/lib/api';
+import {
+  BarChart3,
+  Bot,
+  Briefcase,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  Columns3,
+  History,
+  LayoutDashboard,
+  LineChart,
+  Megaphone,
+  Palette,
+  Search,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Users,
+  Workflow,
+} from 'lucide-react';
 import { AgentConstellation } from './AgentConstellation';
 import {
   AnalyticsModule,
@@ -20,25 +41,25 @@ import styles from './AgenticWorkspace.module.css';
 type ViewId = 'command' | 'autopilot' | 'discovery' | 'intelligence' | 'leads' | 'companies' | 'pipeline' | 'opportunities' | 'approvals' | 'campaigns' | 'workflows' | 'agents' | 'tasks' | 'bi' | 'analytics' | 'audit' | 'blueprint' | 'settings';
 type Row = Record<string, any>;
 
-const NAV: Array<{id: ViewId; label: string; icon: string; group: string}> = [
-  {id:'command',label:'Command Centre',icon:'▦',group:'Core'},
-  {id:'autopilot',label:'AI Autopilot',icon:'✦',group:'Core'},
-  {id:'discovery',label:'Lead Discovery',icon:'⌕',group:'Revenue CRM'},
-  {id:'intelligence',label:'Lead Intelligence',icon:'◈',group:'Revenue CRM'},
-  {id:'leads',label:'Leads & Contacts',icon:'◎',group:'Revenue CRM'},
-  {id:'companies',label:'Companies',icon:'▤',group:'Revenue CRM'},
-  {id:'pipeline',label:'Sales Pipeline',icon:'▥',group:'Revenue CRM'},
-  {id:'opportunities',label:'Opportunities',icon:'◆',group:'Revenue CRM'},
-  {id:'approvals',label:'Approvals Gate',icon:'✓',group:'Operations'},
-  {id:'campaigns',label:'Campaigns & QR',icon:'▧',group:'Operations'},
-  {id:'workflows',label:'Workflow Studio',icon:'⌘',group:'Operations'},
-  {id:'agents',label:'12 AI Agents',icon:'✺',group:'Operations'},
-  {id:'tasks',label:'Tasks & Calendar',icon:'◷',group:'Operations'},
-  {id:'bi',label:'Business Intelligence',icon:'⌁',group:'Intelligence & System'},
-  {id:'analytics',label:'Analytics & Reports',icon:'▥',group:'Intelligence & System'},
-  {id:'audit',label:'Audit Trail',icon:'◴',group:'Intelligence & System'},
-  {id:'blueprint',label:'Sector Blueprint',icon:'◇',group:'Intelligence & System'},
-  {id:'settings',label:'Integrations & Settings',icon:'⚙',group:'Intelligence & System'},
+const NAV: Array<{id: ViewId; label: string; icon: React.ComponentType<{size?: number; strokeWidth?: number}>; group: string}> = [
+  {id:'command',label:'Command Centre',icon:LayoutDashboard,group:'Core'},
+  {id:'autopilot',label:'AI Autopilot',icon:Sparkles,group:'Core'},
+  {id:'discovery',label:'Lead Discovery',icon:Search,group:'Revenue CRM'},
+  {id:'intelligence',label:'Lead Intelligence',icon:Target,group:'Revenue CRM'},
+  {id:'leads',label:'Leads & Contacts',icon:Users,group:'Revenue CRM'},
+  {id:'companies',label:'Companies',icon:Building2,group:'Revenue CRM'},
+  {id:'pipeline',label:'Sales Pipeline',icon:Columns3,group:'Revenue CRM'},
+  {id:'opportunities',label:'Opportunities',icon:Briefcase,group:'Revenue CRM'},
+  {id:'approvals',label:'Approvals Gate',icon:ShieldCheck,group:'Operations'},
+  {id:'campaigns',label:'Campaigns & QR',icon:Megaphone,group:'Operations'},
+  {id:'workflows',label:'Workflow Studio',icon:Workflow,group:'Operations'},
+  {id:'agents',label:'12 AI Agents',icon:Bot,group:'Operations'},
+  {id:'tasks',label:'Tasks & Calendar',icon:CalendarDays,group:'Operations'},
+  {id:'bi',label:'Business Intelligence',icon:LineChart,group:'Intelligence & System'},
+  {id:'analytics',label:'Analytics & Reports',icon:BarChart3,group:'Intelligence & System'},
+  {id:'audit',label:'Audit Trail',icon:History,group:'Intelligence & System'},
+  {id:'blueprint',label:'Sector Blueprint',icon:Palette,group:'Intelligence & System'},
+  {id:'settings',label:'Integrations & Settings',icon:Settings2,group:'Intelligence & System'},
 ];
 
 function messageOf(error: unknown): string {
@@ -715,7 +736,7 @@ export function AgenticWorkspace() {
         {NAV.map((item,index)=><React.Fragment key={item.id}>
           {(index===0 || NAV[index-1].group!==item.group) && <span className={styles.railLabel}>{item.group}</span>}
           <button className={view===item.id ? styles.navActive : styles.navButton} onClick={()=>openView(item.id)}>
-            <span className={styles.navIcon}>{item.icon}</span><span>{item.label}</span>
+            <span className={styles.navIcon}><item.icon size={16} strokeWidth={1.8} /></span><span>{item.label}</span>
             {item.id==='approvals' && pendingCount>0 && <b className={styles.navBadge}>{pendingCount}</b>}
           </button>
         </React.Fragment>)}
