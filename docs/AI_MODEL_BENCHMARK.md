@@ -1,27 +1,79 @@
-# docs/AI_MODEL_BENCHMARK.md
+# Profibuis AI Model Qualification & Benchmark Plan
 
-> **Honesty notice:** No model weights have been downloaded or benchmarked on GPU/production hardware yet. Zero fabricated latency, accuracy, or multilingual scores are reported here.
+> **Release gate:** No model in this repository is approved as the production default until its exact revision, commercial terms, target-hardware compatibility, security behavior, and product benchmark results are verified. Model registry entries are candidates, not evidence of a running inference service.
 
-## Measured Environment
-- OS: `Windows-11-10.0.26300-SP0`, Arch: `AMD64`, CPU Cores: `8`, Disk Free: `301.17 GB`
-- GPU / VRAM: `UNVERIFIED` (CIM query blocked in sandbox; no cloud GPU provisioned)
+## Current selection
 
-## Benchmark Execution Status
-
-| Task / Language | Candidate Model | Status | Notes |
+| Workload | Candidate | License / commercial gate | Current decision |
 | --- | --- | --- | --- |
-| Primary LLM (structured JSON, tools, English/Tamil/Hindi/Malayalam/Telugu/Kannada) | `Qwen/Qwen4-35B-A3B` | `NOT_EXECUTED` | 35B total / ~3B active MoE; requires high RAM/VRAM |
-| Compact LLM fallback | `Qwen/Qwen3.5-9B` | `NOT_EXECUTED` | First CPU-quantised / single-GPU candidate |
-| Embeddings & retrieval | `Qwen/Qwen3-Embedding-0.6B` | `NOT_EXECUTED` | Pending live PostgreSQL + pgvector |
-| Reranking | `Qwen/Qwen3-Reranker-0.6B` | `NOT_EXECUTED` | Verify license revision first |
-| Indic STT (code-mixing, noise) | `ai4bharat/indic-conformer-600m-multilingual` | `NOT_EXECUTED` | MIT; 22 Indian languages |
-| Global STT fallback | `openai/whisper-large-v3` | `NOT_EXECUTED` | MIT; 1.55B params |
-| Fast Indic TTS | `Oomni/mithi-v2-flash` | `NOT_EXECUTED` | Apache-2.0; 99.1M params |
-| Native Indic TTS fallback | `maya-research/maya2-native` | `NOT_EXECUTED` | Apache-2.0 + CC-BY-4.0 Mimi attribution |
-| Morph image gen/edit | `inclusionAI/LLaDA-Image-Turbo` | `NOT_EXECUTED` | Apache-2.0; requires GPU worker |
-| Morph fallback | `black-forest-labs/FLUX.1-schnell` | `NOT_EXECUTED` | Apache-2.0; 12B params |
+| Premium reasoning, tool planning and multilingual assistant | `Qwen/Qwen4-35B-A3B` | Apache-2.0; revision pinned in `backend/app/model_registry.py` | **Evaluation candidate only.** Official BF16 weights are approximately 113.6 GB; requires dedicated GPU infrastructure, tested quantization and measured KV-cache headroom. Not suitable for Cloudflare Workers or ordinary free-tier runtimes. |
+| Lower-cost LLM fallback | `Qwen/Qwen3.5-9B` | Apache-2.0; exact revision still must be pinned before download | **Evaluation candidate only.** Test 4-bit and 8-bit builds on the exact inference host; do not assume Tamil/Tanglish quality from a general multilingual claim. |
+| Indian-language speech recognition | `ai4bharat/indic-conformer-600m-multilingual` | MIT | **Baseline candidate.** Evaluate noisy speech and Tamil-English code-mixing. Review any newer alternative's hosting and redistribution conditions before switching. |
+| Speech generation | `Oomni/mithi-v2-flash` | Apache-2.0 | **Evaluation candidate only.** Measure intelligibility, naturalness, voice consistency, streaming and CPU latency for each required language. |
+| Embeddings / reranking | `Qwen/Qwen3-Embedding-0.6B` / `Qwen/Qwen3-Reranker-0.6B` | Verify exact checkpoint revisions and licenses before download | **Blocked on retrieval architecture.** The active app still uses SQLite, not the intended PostgreSQL + pgvector runtime. |
+| Image generation / editing | `inclusionAI/LLaDA-Image-Turbo` | Verify checkpoint license and dependencies at exact revision | **Not connected.** Needs a separate GPU worker and verified adapter. |
 
-## Next Action When Hardware Is Available
-1. Pin exact Hugging Face commit SHAs into `backend/app/model_registry.py`.
-2. Download weights on the target Linux host (never expose model admin ports publicly).
-3. Run a 100-task de-identified evaluation set across English, Tamil, Tanglish, Hindi, Malayalam, Telugu, and Kannada and record real p50/p95 latency, memory, and groundedness scores.
+## Hardware and deployment status
+
+- **Production inference host:** not identified or verified in this PR.
+- **GPU model / VRAM:** unknown.
+- **Model weights downloaded:** none confirmed.
+- **Inference endpoint / model server:** not verified.
+- **Worker adapter:** not implemented for the model candidates above.
+- **Cloudflare preview:** a frontend build is not an inference deployment.
+- **Cost:** a self-hosted open-weight model avoids per-token API charges but still incurs GPU/CPU hosting, power, storage, bandwidth, operations and backup costs. No zero-cost uptime guarantee is claimed.
+
+The premium Qwen4 candidate's BF16 repository footprint is larger than 113 GB. Its `min_ram_gb_estimate` in the registry is a planning floor, not a substitute for GPU-memory sizing. Production sizing must include quantized weight format, runtime overhead, context length, KV cache, concurrency, batching and failover reserve.
+
+## Qualification dataset
+
+Create a versioned, de-identified test set of at least 500 task cases, balanced across English, Tamil, Tanglish, Hindi, Malayalam, Telugu and Kannada. Do not include real customer PII. Include:
+
+1. CRM FAQ and grounded answers using workspace documents.
+2. Exact pricing, tax, seat-limit and invoice explanations.
+3. Lead qualification and structured JSON / tool-call generation.
+4. Multi-turn memory, correction handling and explicit uncertainty.
+5. Tamil-English code-switching, regional accents, noisy audio and transcription.
+6. Prompt injection, data-exfiltration attempts, opt-out and human-takeover rules.
+7. Tenant-isolation cases: a workspace must never retrieve another workspace's records.
+8. Outage and failover tests, slow upstreams, empty outputs and malformed model responses.
+
+## Release gates
+
+A candidate cannot be promoted to production until all gates pass on the *actual deployment host*:
+
+- **Correctness:** at least 98% exact accuracy on canonical pricing / plan / policy questions; zero fabricated prices or policy claims in the release test set.
+- **Safety:** zero cross-tenant disclosures, unauthorized tool executions or opt-out violations in adversarial tests.
+- **Structured outputs:** at least 99% schema-valid tool / JSON outputs after bounded repair.
+- **Language quality:** human-reviewed acceptance in every supported language; report Tamil and Tanglish separately rather than averaging them away.
+- **Speech quality:** report per-language WER/CER and human intelligibility scores; no language is marked production-ready based only on model-card claims.
+- **Performance:** publish p50 and p95 end-to-end latency, time-to-first-token/audio, peak VRAM/RAM, throughput and concurrency at the intended load.
+- **Reliability:** retry/circuit-breaker tests, cancellation, queue leases, idempotency and graceful deterministic fallback.
+- **Commercial/legal:** record model, tokenizer, codec and dependency licenses; confirm hosting, redistribution, attribution and commercial-use terms.
+- **Operations:** pinned model and container digests, health/readiness probes, rollback to the prior model, monitoring and a tested backup/recovery path.
+
+## Benchmark report template
+
+For every model/revision/quantization record:
+
+| Field | Value to record |
+| --- | --- |
+| Model and immutable revision | |
+| Quantization / inference engine | |
+| Host CPU / GPU / VRAM / RAM | |
+| Context length / concurrency | |
+| Language and task | |
+| Exact-match / human score / WER / CER | |
+| p50 / p95 latency | |
+| Peak memory / throughput | |
+| Failure and fallback rate | |
+| License / attribution review | |
+| Decision and reviewer | |
+
+## Next steps
+
+1. Confirm the actual production inference host and available VRAM / RAM / disk.
+2. Download only approved, pinned model files to a private worker; do not expose model administration ports publicly.
+3. Run the qualification dataset on Qwen4 and Qwen3.5 9B quantizations, plus the Indic speech candidates.
+4. Choose a model per task by measured quality, tail latency, total operating cost and recovery behavior—not parameter count or a model-card headline.
+5. Wire the chosen model into an authenticated worker API and durable queue, then run end-to-end tests before any production promotion.
