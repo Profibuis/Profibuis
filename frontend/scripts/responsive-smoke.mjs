@@ -109,6 +109,11 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
     await page.getByRole('textbox', { name: 'Password' }).waitFor();
     await page.getByRole('button', { name: /sign in to profibuis/i }).waitFor();
   }
+  if (path === '/') {
+    await page.locator('#modules').waitFor();
+    const moduleCount = await page.locator('[class*="moduleCard"]').count();
+    if (moduleCount !== 18) errors.push(`public-modules: expected 18 module cards, found ${moduleCount}`);
+  }
   if (path.startsWith('/dashboard/') && anonymous && !page.url().includes('/signin/')) {
     errors.push('auth-redirect: anonymous dashboard access did not redirect to /signin/.');
   }
@@ -120,6 +125,10 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
       await page.getByPlaceholder('Company name').fill('Profibuis QA');
       await page.getByPlaceholder('name@company.com').fill('qa@profibuis.com');
       await page.getByRole('button', { name: 'Save lead' }).click();
+      await page.getByRole('row').filter({ hasText: 'Browser QA Lead' }).waitFor();
+      const globalSearch = page.getByLabel('Search leads');
+      await globalSearch.fill('Browser QA');
+      await globalSearch.press('Enter');
       await page.getByRole('row').filter({ hasText: 'Browser QA Lead' }).waitFor();
       await page.getByRole('button', { name: 'Hide Teri assistant' }).click();
       await page.getByRole('button', { name: 'Show Teri assistant' }).waitFor();
