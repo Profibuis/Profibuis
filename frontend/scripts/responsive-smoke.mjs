@@ -118,7 +118,7 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
       await page.getByRole('button', { name: 'Create a new lead' }).click();
       await page.getByPlaceholder('Full name').fill('Browser QA Lead');
       await page.getByPlaceholder('Company name').fill('Profibuis QA');
-      await page.getByPlaceholder('qa@company.com').fill('qa@profibuis.com');
+      await page.getByPlaceholder('name@company.com').fill('qa@profibuis.com');
       await page.getByRole('button', { name: 'Save lead' }).click();
       await page.getByRole('row').filter({ hasText: 'Browser QA Lead' }).waitFor();
       await page.getByRole('button', { name: 'Hide Teri assistant' }).click();
