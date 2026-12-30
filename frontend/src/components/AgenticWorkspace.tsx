@@ -488,6 +488,86 @@ export function AgenticWorkspace() {
     setBlueprintPreview(null);
   };
 
+  const commandView = (
+    <div className={styles.view}>
+      <div className={styles.viewHead}>
+        <div>
+          <span className={styles.eyebrow}>PROFIBUIS WORKSPACE</span>
+          <h1>Command Centre</h1>
+          <p>Your customer work, revenue pipeline and team approvals in one place.</p>
+        </div>
+        <button className={styles.secondary} onClick={refreshCurrentView}>Refresh overview</button>
+      </div>
+      <div className={styles.commandStats}>
+        <button className={styles.commandStat} onClick={() => openView('leads')}>
+          <span>Leads on this page</span><strong>{leads.length}</strong><small>Open customer records</small>
+        </button>
+        <button className={styles.commandStat} onClick={() => openView('pipeline')}>
+          <span>Pipeline records</span><strong>{dealTotal.toLocaleString()}</strong><small>Lead-backed opportunities</small>
+        </button>
+        <button className={styles.commandStat} onClick={() => openView('approvals')}>
+          <span>Pending approvals</span><strong>{pendingCount.toLocaleString()}</strong><small>Human review required</small>
+        </button>
+        <button className={styles.commandStat} onClick={() => openView('workflows')}>
+          <span>Saved workflows</span><strong>{workflows.length}</strong><small>Workspace automations</small>
+        </button>
+      </div>
+      <div className={styles.commandGrid}>
+        <section className={styles.commandPanel}>
+          <div className={styles.commandPanelHead}><div><span className={styles.eyebrow}>REVENUE</span><h2>Pipeline snapshot</h2></div><button className={styles.textButton} onClick={() => openView('pipeline')}>Open pipeline →</button></div>
+          <div className={styles.commandRevenue}>{formatMoney(deals.reduce((sum, deal) => sum + Number(deal.value || 0), 0), deals[0]?.currency || 'INR')}</div>
+          <p>Value visible in the currently loaded deal page. Use the pipeline view to browse every page.</p>
+          <div className={styles.commandStageList}>
+            {stages.slice(0, 5).map((stage) => {
+              const count = deals.filter((deal) => deal.stage === stage).length;
+              return <div className={styles.commandStage} key={stage}><span>{stage}</span><b>{count}</b></div>;
+            })}
+          </div>
+        </section>
+        <section className={styles.commandPanel}>
+          <div className={styles.commandPanelHead}><div><span className={styles.eyebrow}>CUSTOMER ACTIVITY</span><h2>Recent leads</h2></div><button className={styles.textButton} onClick={() => openView('leads')}>View all →</button></div>
+          {leads.slice(0, 6).map((lead) => <button className={styles.commandLead} key={lead.id} onClick={() => { setSelectedLead(lead); openView('leads'); }}>
+            <span className={styles.commandLeadAvatar}>{String(lead.name || 'L').trim().charAt(0).toUpperCase()}</span>
+            <span><b>{lead.name}</b><small>{lead.company || lead.source_channel || 'New customer'}</small></span>
+            <em>{lead.stage}</em>
+          </button>)}
+          {!leads.length && <div className={styles.empty}>No lead records on the current page.</div>}
+        </section>
+      </div>
+      <section className={styles.commandPanel}>
+        <div className={styles.commandPanelHead}><div><span className={styles.eyebrow}>SAFE AUTOMATION</span><h2>What needs attention</h2></div></div>
+        <div className={styles.commandActions}>
+          <button onClick={() => openView('approvals')}><b>{pendingCount.toLocaleString()}</b><span>Items awaiting human review</span><i>Review approvals →</i></button>
+          <button onClick={() => openView('autopilot')}><b>AI Autopilot</b><span>Prepare governed objectives and action plans</span><i>Open Autopilot →</i></button>
+          <button onClick={() => openView('audit')}><b>Audit Trail</b><span>Review traceable changes in this workspace</span><i>Open audit trail →</i></button>
+        </div>
+      </section>
+    </div>
+  );
+
+  const autopilotView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>GOVERNED AUTOMATION</span><h1>AI Autopilot</h1><p>Objectives are prepared for review; the human approval gate remains in control.</p></div></div><AutopilotModule objectives={objectives} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
+
+  const discoveryView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>PROSPECTING</span><h1>Lead Discovery</h1><p>Find potential accounts and review verified evidence before outreach.</p></div></div><LeadDiscoveryModule prospects={prospects} activeSectorLabel={blueprint?.sector_label || 'Your industry'} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
+
+  const intelligenceView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>QUALIFICATION</span><h1>Lead Intelligence</h1><p>Review qualification signals and supporting evidence for your current lead page.</p></div><button className={styles.secondary} onClick={refreshCurrentView}>Refresh</button></div><LeadIntelligenceModule leads={leads} onSelectLead={(lead) => { setSelectedLead(lead); openView('leads'); }} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
+
+  const companiesView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>ACCOUNT MANAGEMENT</span><h1>Companies</h1><p>Organize customer accounts and connected pipeline activity.</p></div></div><CompaniesModule companies={companies} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
+
+  const opportunitiesView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>VALUE DELIVERY</span><h1>Opportunities</h1><p>Track commercial cases, evidence and approval checkpoints.</p></div></div><OpportunitiesModule cases={cases} leads={leads} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
+
+  const campaignsView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>CUSTOMER ENGAGEMENT</span><h1>Campaigns &amp; QR Studio</h1><p>Prepare campaigns and downloadable QR materials.</p></div></div><CampaignsModule prospects={prospects} activeSector={blueprint || {sector_label:'Business'}} onDownloadQr={(fmt) => { void downloadQr(fmt).catch((error) => setBanner(messageOf(error))); }} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
+
+  const tasksView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>TEAM EXECUTION</span><h1>Tasks &amp; Calendar</h1><p>Coordinate follow-ups, ownership and booking links.</p></div></div><TasksCalendarModule tasks={tasks} bookingLinks={bookingLinks} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
+
+  const agentsView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>PROFIBUIS AGENT NETWORK</span><h1>AI Agents</h1><p>Explore the available agent engines and their defined responsibilities.</p></div></div><AgentConstellation onSelectAgent={(agent) => setBanner('Selected ' + (agent?.name || agent?.engine || 'AI agent') + '.')} /></div>;
+
+  const totalLoadedPipelineValue = deals.reduce((sum, deal) => sum + Number(deal.value || 0), 0);
+  const biView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>DECISION SUPPORT</span><h1>Business Intelligence</h1><p>Explore workspace summaries and grounded read-only business questions.</p></div></div><BusinessIntelModule totalPipelineValue={totalLoadedPipelineValue} olapData={olapData || undefined} ceoDigest={ceoDigest || undefined} playbooks={playbooks} /></div>;
+
+  const analyticsView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>PERFORMANCE</span><h1>Analytics &amp; Reports</h1><p>Workspace metrics, activity and available exports.</p></div></div><AnalyticsModule analytics={analytics || {}} roleView="owner" onBanner={setBanner} /></div>;
+
+  const integrationsView = <div className={styles.view}><div className={styles.viewHead}><div><span className={styles.eyebrow}>ADMINISTRATION</span><h1>Integrations &amp; Settings</h1><p>Manage connected services, access credentials, webhooks and security settings.</p></div></div><IntegrationsSettingsModule integrations={integrations} quarantineLogs={quarantineLogs} suppressions={suppressions} apiKeys={apiKeys} outboundWebhooks={outboundWebhooks} ssoConfig={ssoConfig || undefined} tokenWatchdog={tokenWatchdog || undefined} onRefresh={refreshCurrentView} onBanner={setBanner} /></div>;
+
   const pipelineView = (
     <div className={styles.view}>
       <div className={styles.viewHead}>
@@ -501,7 +581,7 @@ export function AgenticWorkspace() {
           return <section className={styles.kanbanColumn} key={stage}>
             <div className={styles.columnHead}><div><strong>{stage}</strong><small>{rows.length} deals</small></div><b>{formatMoney(value,rows[0]?.currency || 'INR')}</b></div>
             {rows.map((deal) => <article className={styles.dealCard} key={deal.id}>
-              <button className={styles.cardTitle} onClick={() => {setSelectedLead(deal);setView('leads');}}>{deal.title}</button>
+              <button className={styles.cardTitle} onClick={() => {setSelectedLead(deal);openView('leads');}}>{deal.title}</button>
               <small>{deal.name} · {deal.company || 'Direct client'}</small>
               <strong>{formatMoney(Number(deal.value || 0),deal.currency || 'INR')}</strong>
               <label>Move stage<select value={deal.stage} disabled={busy} onChange={(event) => moveDeal(deal,event.target.value)}>{stages.map((next) => <option key={next}>{next}</option>)}</select></label>
@@ -598,17 +678,43 @@ export function AgenticWorkspace() {
     </div>
   );
 
-  const settingsView = (
-    <div className={styles.view}><span className={styles.eyebrow}>WORKSPACE ADMINISTRATION</span><h1>Settings</h1><div className={styles.settingsCard}><h3>Security and governance</h3><p>Contact reveals are audited, approval edits are version-checked, and approval/send actions remain separate.</p><p>Use Audit Trail to review changes. Production infrastructure and integration credentials are configured by the workspace administrator.</p></div></div>
-  );
+  const settingsView = integrationsView;
 
-  const contents: Record<ViewId, React.ReactNode> = {pipeline:pipelineView,leads:leadsView,approvals:approvalsView,workflows:workflowsView,audit:auditView,blueprint:blueprintView,settings:settingsView};
+  const contents: Record<ViewId, React.ReactNode> = {
+    command: commandView,
+    autopilot: autopilotView,
+    discovery: discoveryView,
+    intelligence: intelligenceView,
+    leads: leadsView,
+    companies: companiesView,
+    pipeline: pipelineView,
+    opportunities: opportunitiesView,
+    approvals: approvalsView,
+    campaigns: campaignsView,
+    workflows: workflowsView,
+    agents: agentsView,
+    tasks: tasksView,
+    bi: biView,
+    analytics: analyticsView,
+    audit: auditView,
+    blueprint: blueprintView,
+    settings: settingsView,
+  };
 
   return <main className={styles.workspace}>
-    <header className={styles.topBar}><a href="/" className={styles.brand}>Profibuis<span>OS</span></a><div className={styles.workspaceState}><i/>Workspace</div><div className={styles.topActions}><button className={styles.secondary} onClick={()=>void loadData(offset,search)}>Sync data</button><button className={styles.secondary} onClick={()=>void signOut()}>Sign out</button></div></header>
+    <header className={styles.topBar}><a href="/" className={styles.brand}>Profibuis<span>OS</span></a><div className={styles.workspaceState}><i/>Workspace</div><div className={styles.topActions}><button className={styles.secondary} onClick={refreshCurrentView}>Sync data</button><button className={styles.secondary} onClick={()=>void signOut()}>Sign out</button></div></header>
     <div className={styles.layout}>
-      <aside className={styles.leftRail}><span className={styles.railLabel}>WORKSPACE</span>{NAV.map((item)=><button key={item.id} className={view===item.id ? styles.navActive : styles.navButton} onClick={()=>setView(item.id)}><span className={styles.navIcon}>{item.icon}</span><span>{item.label}</span>{item.id==='approvals' && pendingCount>0 && <b className={styles.navBadge}>{pendingCount}</b>}</button>)}<div className={styles.railFoot}>Workspace-scoped data</div></aside>
-      <section className={styles.canvas}>{banner && <div className={styles.banner} role="status">{banner}<button onClick={()=>setBanner('')}>×</button></div>}{loading && <div className={styles.loading}>Loading workspace…</div>}{contents[view]}</section>
+      <aside className={styles.leftRail}>
+        {NAV.map((item,index)=><React.Fragment key={item.id}>
+          {(index===0 || NAV[index-1].group!==item.group) && <span className={styles.railLabel}>{item.group}</span>}
+          <button className={view===item.id ? styles.navActive : styles.navButton} onClick={()=>openView(item.id)}>
+            <span className={styles.navIcon}>{item.icon}</span><span>{item.label}</span>
+            {item.id==='approvals' && pendingCount>0 && <b className={styles.navBadge}>{pendingCount}</b>}
+          </button>
+        </React.Fragment>)}
+        <div className={styles.railFoot}>Workspace-scoped data · Humans approve important actions</div>
+      </aside>
+      <section className={styles.canvas}>{banner && <div className={styles.banner} role="status">{banner}<button onClick={()=>setBanner('')}>×</button></div>}{loading && <div className={styles.loading}>Loading workspace…</div>}{moduleLoading && <div className={styles.loadHint}>Refreshing module data…</div>}{contents[view]}</section>
       <aside className={styles.teriPane}><div className={styles.teriHeader}><div className={styles.teriAvatar}>T</div><div><b>Teri™ Co-Pilot</b><small>Workspace assistant</small></div><span className={styles.presence}/></div><div className={styles.contextBox}><span>ACTIVE CONTEXT</span><b>{selectedLead ? selectedLead.name : NAV.find((item)=>item.id===view)?.label}</b><small>{selectedLead ? (selectedLead.company || 'Direct client') + ' · ' + selectedLead.stage : 'Select a lead for more context.'}</small></div><div className={styles.teriBody}><div className={styles.teriMessage}>I can help summarize lead risk, prepare follow-ups and place drafts into the human review queue.</div>{copilotReply && <div className={styles.teriMessage}>{copilotReply}</div>}{draft && <div className={styles.draftPreview}><b>Draft preview</b>{draft.subject && <strong>{draft.subject}</strong>}<p>{draft.body}</p><button className={styles.primary} disabled={busy} onClick={queueDraft}>Add to approvals</button></div>}</div>{selectedLead && <button className={styles.secondary} disabled={busy} onClick={draftFollowUp}>Draft lead follow-up</button>}<div className={styles.composer}><textarea rows={3} value={copilotInput} onChange={(event)=>setCopilotInput(event.target.value)} placeholder="Ask Teri about this workspace…"/><button className={styles.primary} disabled={busy || !copilotInput.trim()} onClick={askTeri}>Ask Teri</button></div><small className={styles.teriFoot}>Teri prepares. You decide. The approval gate controls what happens next.</small></aside>
     </div>
   </main>;
