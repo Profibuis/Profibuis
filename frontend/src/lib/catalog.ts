@@ -77,7 +77,7 @@ export const PRICING_CATALOG_FALLBACK = [
     prices: { INR: 0, USD: 0, EUR: 0, GBP: 0, AED: 0 },
     highlights: [
       'Custom user allowance & dedicated server',
-      'Self-hosted PostgreSQL + pgvector & RLS',
+      'Dedicated deployment & isolated workspace controls',
       'Optional private GPU worker for Morph & LLMs',
       'Customer Revenue Autopilot & custom SLA terms',
     ],
@@ -114,7 +114,7 @@ export function computeRoiSnapshot(
   const monthlyLeaked = Math.round(monthlyLeads * avgDealValue * 0.12 * leakageRate);
   const monthlyRecovered = Math.round(monthlyLeaked * 0.68);
   const annualRecovered = monthlyRecovered * 12;
-  const growthCost = currency === 'INR' ? 3500 : currency === 'EUR' ? 73 : currency === 'GBP' ? 62 : currency === 'AED' ? 290 : 79;
+  const growthCost = currency === 'INR' ? 999 : currency === 'EUR' ? 14 : currency === 'GBP' ? 12 : currency === 'AED' ? 55 : 15;
   return {
     currency,
     estimated_leakage_pct: Math.round(leakageRate * 1000) / 10,
