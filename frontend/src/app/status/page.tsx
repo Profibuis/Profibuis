@@ -32,7 +32,7 @@ const PENDING_ITEMS = [
   {
     name: 'Production Backend & PostgreSQL Migration',
     status: 'PENDING COMPUTE',
-    detail: 'The current application runtime uses SQLite WAL on a single host. PostgreSQL schema files are not connected to the application database adapter yet. The Docker Compose package now reflects the SQLite runtime; no paid server or Render deployment has been activated.',
+    detail: 'The current application runtime uses an embedded relational database on a single host. PostgreSQL schema files are not connected to the application database adapter yet. The Docker Compose package now reflects the SQLite runtime; no paid server or Render deployment has been activated.',
   },
   {
     name: 'Self-Hosted GPU Worker (Morph & Large LLMs)',
