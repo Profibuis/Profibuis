@@ -237,3 +237,207 @@
   .moduleFooter { align-items: stretch; flex-direction: column; }
   .moduleFooter .primaryCta { width: 100%; }
 }
+
+
+/* Distinctive Profibuis public brand treatment */
+.page {
+  color:#182540;
+  background:
+    radial-gradient(ellipse at 8% 48%,rgba(95,85,225,.035),transparent 34%),
+    #f7f8fc;
+}
+.hero {
+  padding:clamp(68px,8vw,108px) 24px 100px;
+  background:
+    radial-gradient(circle at 83% 12%,rgba(119,111,255,.26),transparent 34%),
+    radial-gradient(circle at 15% 88%,rgba(42,190,168,.11),transparent 29%),
+    linear-gradient(122deg,#0c1429 0%,#111b36 52%,#1b2450 100%);
+}
+.heroGlow {
+  opacity:.075;
+  background-size:54px 54px;
+  mask-image:radial-gradient(ellipse at 68% 36%,#000 0%,transparent 72%);
+}
+.heroInner { max-width:1220px; gap:clamp(36px,6vw,82px); }
+.hero h1 {
+  max-width:710px;
+  font-size:clamp(42px,5.25vw,68px);
+  line-height:1.025;
+  letter-spacing:-.067em;
+  font-weight:820;
+}
+.heroSub { max-width:620px; color:#c1c9dc; font-size:15px; line-height:1.85; }
+.eyebrow { letter-spacing:.17em; }
+.heroActions { margin-top:31px; }
+.primaryCta {
+  background:linear-gradient(115deg,#736af0 0%,#5a51d8 60%,#4f55c8 100%);
+  box-shadow:0 12px 30px rgba(88,78,214,.25),inset 0 1px rgba(255,255,255,.18);
+}
+.secondaryCta { background:rgba(255,255,255,.045); }
+.heroTrust { gap:10px; margin-top:27px; }
+.heroTrust span {
+  padding:7px 10px;
+  border:1px solid rgba(188,199,227,.13);
+  border-radius:99px;
+  background:rgba(255,255,255,.045);
+  color:#b3bed5;
+  font-size:9px;
+}
+.heroTrust span:before { content:'✓'; margin-right:7px; color:#67dec0; }
+.heroVisual { max-width:540px; }
+.visualBoard {
+  border:1px solid rgba(255,255,255,.78);
+  border-radius:22px;
+  padding:19px;
+  box-shadow:0 34px 100px rgba(0,0,0,.36),0 2px 5px rgba(255,255,255,.25) inset;
+}
+.visualTop { color:#aab4cb; }
+.boardHead strong { color:#1b2943; font-size:18px; }
+.boardMark { border-radius:12px; box-shadow:0 8px 22px rgba(81,71,209,.2); }
+.previewImage { border-radius:14px; }
+.floatingNote {
+  padding:13px 16px;
+  border:1px solid rgba(220,223,250,.85);
+  border-radius:13px;
+  background:rgba(255,255,255,.96);
+  box-shadow:0 15px 36px rgba(0,0,0,.16);
+}
+.morphSection,.agentSection,.workflowSection,.pricingSection {
+  max-width:1220px;
+  padding:clamp(60px,7vw,88px) 24px;
+}
+.sectionIntro { max-width:730px; margin-bottom:32px; }
+.sectionIntro h2 {
+  font-size:clamp(30px,3.5vw,43px);
+  letter-spacing:-.06em;
+  line-height:1.07;
+}
+.sectionIntro p { max-width:640px; font-size:13px; line-height:1.8; }
+.morphPanel {
+  border:1px solid #e3e7f1;
+  border-radius:20px;
+  padding:24px;
+  box-shadow:0 18px 50px rgba(28,40,70,.055);
+}
+.morphInputWrap { background:#fbfcff; }
+.morphInputWrap:focus-within {
+  border-color:#aaa5ef;
+  box-shadow:0 0 0 3px rgba(89,79,226,.09);
+}
+.agentGrid { gap:13px; }
+.agentCard,.agentActive {
+  min-height:232px;
+  border-radius:16px;
+  padding:17px;
+}
+.agentCard {
+  border-color:#e4e8f1;
+  background:linear-gradient(155deg,#fff,#fbfcff);
+}
+.agentActive {
+  background:linear-gradient(152deg,#f4f2ff,#fff 72%);
+  border-color:#c9c4ff;
+  box-shadow:0 13px 32px rgba(79,70,190,.085);
+}
+.agentOrb {
+  border-radius:13px;
+  background:linear-gradient(140deg,#7268eb,#4f9bd5);
+  box-shadow:0 7px 18px rgba(89,79,226,.17);
+}
+.agentCard p,.agentActive p { font-size:10.5px; line-height:1.65; }
+.samplePanel {
+  border:1px solid #e4e8f2;
+  border-radius:16px;
+  background:linear-gradient(110deg,#fff,#f8f8ff);
+}
+.workflowSteps { border:1px solid #e5e9f2; border-radius:17px; background:#fff; padding:8px; }
+.workflowSteps div { padding:22px 20px; }
+.workflowSteps span { color:#766de1; }
+.priceCard {
+  border:1px solid #e5e8f1;
+  border-radius:17px;
+  background:linear-gradient(155deg,#fff,#fbfcff);
+  box-shadow:0 10px 27px rgba(25,36,64,.035);
+}
+.priceCard:hover { border-color:#d1cdf9; box-shadow:0 16px 38px rgba(25,36,64,.07); transform:translateY(-2px); }
+.priceCard strong { letter-spacing:-.06em; }
+.finalCta {
+  margin:30px auto 0;
+  padding:clamp(42px,6vw,68px) 24px;
+  border-radius:26px;
+  background:
+    radial-gradient(circle at 85% 5%,rgba(124,113,255,.25),transparent 31%),
+    linear-gradient(125deg,#111a34,#1c2852);
+  box-shadow:0 24px 65px rgba(22,31,63,.13);
+}
+.footer { min-height:84px; }
+.footerBrand { letter-spacing:-.04em; }
+
+.moduleSection {
+  max-width:1220px;
+  padding:clamp(58px,7vw,88px) 24px;
+}
+.moduleGrid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.moduleCard {
+  min-height:190px;
+  padding:20px;
+  border:1px solid #e4e8f1;
+  border-radius:17px;
+  background:linear-gradient(155deg,#fff 5%,#fbfcff 100%);
+  box-shadow:0 9px 25px rgba(27,38,68,.035);
+}
+.moduleCard:hover {
+  transform:translateY(-3px);
+  border-color:#d2cff8;
+  box-shadow:0 18px 36px rgba(48,43,125,.075);
+}
+.moduleIcon {
+  width:39px;
+  height:39px;
+  border-radius:12px;
+  color:#5f55d8;
+  background:linear-gradient(145deg,#f4f2ff,#eeefff);
+  border:1px solid #e6e3ff;
+}
+.moduleIndex { font-size:10px; }
+.moduleCard > b { font-size:14px; color:#25324d; }
+.moduleCard > p { font-size:11px; line-height:1.7; color:#79869d; }
+.moduleGroup {
+  font-size:8px;
+  padding:5px 9px;
+  color:#655fc4;
+  background:#f3f2ff;
+  letter-spacing:.08em;
+}
+.moduleFooter {
+  margin-top:20px;
+  padding:19px 21px;
+  border-radius:16px;
+  box-shadow:0 9px 25px rgba(27,38,68,.03);
+}
+.moduleFooter > span { font-size:11px; }
+
+@media (max-width:980px) {
+  .heroInner { gap:42px; }
+  .moduleGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .agentGrid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:620px) {
+  .hero { padding:57px 18px 68px; }
+  .hero h1 { font-size:clamp(38px,10.4vw,46px); }
+  .heroSub { font-size:13px; }
+  .heroTrust span { font-size:8px; }
+  .visualBoard { padding:13px; border-radius:17px; }
+  .morphSection,.agentSection,.workflowSection,.pricingSection,.moduleSection { padding:55px 16px; }
+  .morphPanel { padding:15px; }
+  .moduleGrid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .moduleCard { min-height:196px; padding:14px; }
+  .moduleCard > b { font-size:12px; }
+  .moduleCard > p { font-size:10px; }
+  .moduleIcon { width:34px; height:34px; }
+  .moduleFooter { padding:15px; }
+  .finalCta { width:calc(100% - 28px); border-radius:20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moduleCard,.agentCard,.agentActive,.priceCard { transition:none !important; }
+}
