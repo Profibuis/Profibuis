@@ -11,6 +11,14 @@ export class ApiError extends Error {
 }
 
 export function getApiBase(): string {
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname.toLowerCase();
+    // Production browsers always use the same-origin Cloudflare Worker proxy.
+    // This keeps HttpOnly/CSRF cookies on the public host and prevents stale
+    // NEXT_PUBLIC_API_BASE values from bypassing the Worker.
+    if (hostname === 'profibuis.com' || hostname === 'www.profibuis.com') return '';
+  }
+
   const configured = (process.env.NEXT_PUBLIC_API_BASE || '').trim().replace(/\/+$/, '');
   if (configured) return configured;
   if (typeof window !== 'undefined') {
