@@ -838,7 +838,7 @@ export function AgenticWorkspace() {
         <kbd>Enter</kbd>
       </form>
       <div className={styles.topActions}>
-        <button className={styles.newLeadButton} onClick={()=>{openView('leads');setShowLeadForm(true);}}>
+        <button className={styles.newLeadButton} aria-label="Create a new lead" onClick={()=>{openView('leads');setShowLeadForm(true);}}>
           <Plus size={15} strokeWidth={2.3}/><span>New lead</span>
         </button>
         <button className={styles.iconAction} onClick={refreshCurrentView} aria-label="Sync workspace data" title="Sync data">
