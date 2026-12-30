@@ -83,3 +83,63 @@ def test_development_mode_keeps_docs_for_local_engineering(tmp_path):
     assert out["docs"] == 200
     assert out["openapi"] == 200
     assert out["health"]["environment"] == "development"
+
+
+def test_production_replaces_change_me_secret_placeholders(tmp_path):
+    out = _run_probe(
+        tmp_path,
+        {
+            "ENV": "production",
+            "VALUEOS_JWT_SECRET": "CHANGE_ME_MIN_48_BYTES_RANDOM_SECRET",
+            "VALUEOS_ADMIN_PASSWORD": "CHANGE_ME_ADMIN_PASSWORD",
+        },
+    )
+    assert out["jwt_default"] is False
+    assert out["admin_default"] is False
+    jwt_file = tmp_path / ".jwt_secret"
+    admin_file = tmp_path / ".admin_initial_password"
+    assert jwt_file.is_file()
+    assert admin_file.is_file()
+    assert len(jwt_file.read_text().strip()) >= 32
+    assert len(admin_file.read_text().strip()) >= 32
+
+
+def test_backup_encryption_uses_aes_gcm_and_keeps_legacy_verification(tmp_path):
+    import hashlib
+    import hmac
+    import zlib
+
+    from backend.scripts.backup_and_watchdog import (
+        _encrypt_backup_envelope,
+        _legacy_derive_encryption_key,
+        _xor_stream,
+        verify_encrypted_backup,
+    )
+
+    secret = "a-unique-production-backup-secret-with-adequate-length-2026"
+    sqlite_bytes = b"SQLite format 3\x00" + (b"backup-payload-" * 300)
+
+    # New backups use randomized AES-GCM envelopes and verify with authenticated decryption.
+    encrypted = _encrypt_backup_envelope(sqlite_bytes, secret)
+    v2_path = tmp_path / "backup-v2.enc"
+    v2_path.write_bytes(encrypted)
+    assert verify_encrypted_backup(v2_path, secret) is True
+    assert verify_encrypted_backup(v2_path, "wrong-secret-that-is-long-enough") is False
+
+    tampered = bytearray(encrypted)
+    tampered[-1] ^= 0x01
+    tampered_path = tmp_path / "backup-v2-tampered.enc"
+    tampered_path.write_bytes(tampered)
+    assert verify_encrypted_backup(tampered_path, secret) is False
+
+    # Existing v1 backup files remain verifiable for migration/retention compatibility.
+    legacy_key = _legacy_derive_encryption_key(secret)
+    legacy_ciphertext = _xor_stream(zlib.compress(sqlite_bytes, level=6), legacy_key)
+    legacy_meta = {
+        "format": "profibuis-enc-v1",
+        "sqlite_sha256": hashlib.sha256(sqlite_bytes).hexdigest(),
+        "hmac_sha256": hmac.new(legacy_key, legacy_ciphertext, hashlib.sha256).hexdigest(),
+    }
+    legacy_path = tmp_path / "backup-v1.enc"
+    legacy_path.write_bytes(json.dumps(legacy_meta, separators=(",", ":")).encode() + b"\n" + legacy_ciphertext)
+    assert verify_encrypted_backup(legacy_path, secret) is True
