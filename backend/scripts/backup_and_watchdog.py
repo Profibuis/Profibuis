@@ -63,7 +63,12 @@ def _canonical_backup_header(meta: Dict[str, Any]) -> bytes:
 
 def _encrypt_backup_envelope(sqlite_bytes: bytes, secret: str) -> bytes:
     """Compress and encrypt a SQLite snapshot with AES-256-GCM and a fresh salt/nonce."""
-    if not secret or len(secret) < 32 or "change_me" in secret.lower() or "changeme" in secret.lower():
+    if (
+        not secret
+        or len(secret) < 32
+        or len(set(secret)) < 8
+        or any(marker in secret.lower() for marker in ("change_me", "change-me", "changeme", "example", "replace"))
+    ):
         raise ValueError("PROFIBUIS_BACKUP_SECRET must be a unique random secret of at least 32 characters.")
     salt = os.urandom(16)
     nonce = os.urandom(12)
@@ -133,20 +138,19 @@ def run_daily_backup_and_watchdog(
     temp_plain = out_dir / f".tmp-profibuis-{ts}.db"
     src_conn = sqlite3.connect(str(src_path))
     dst_conn = sqlite3.connect(str(temp_plain))
+    os.chmod(temp_plain, 0o600)
     try:
         src_conn.backup(dst_conn)
         integrity_row = dst_conn.execute("PRAGMA integrity_check;").fetchone()
         integrity_ok = bool(integrity_row and integrity_row[0] == "ok")
+        if not integrity_ok:
+            raise RuntimeError("SQLite PRAGMA integrity_check failed before encryption.")
+        plain_bytes = temp_plain.read_bytes()
     finally:
         dst_conn.close()
         src_conn.close()
-
-    if not integrity_ok:
+        # Never leave the temporary plaintext database behind on success or failure.
         temp_plain.unlink(missing_ok=True)
-        raise RuntimeError("SQLite PRAGMA integrity_check failed before encryption.")
-
-    plain_bytes = temp_plain.read_bytes()
-    temp_plain.unlink(missing_ok=True)
 
     # 2. Compress + authenticate + encrypt using AES-256-GCM with fresh salt and nonce.
     secret = (os.getenv("PROFIBUIS_BACKUP_SECRET") or "").strip()
