@@ -66,7 +66,8 @@ def create_refresh_token(payload: Dict[str, Any], expires_seconds: int = 604800)
     return ".".join(segments + [_b64url_encode(sig)])
 
 
-def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
+def _decode_signed_token(token: str) -> Optional[Dict[str, Any]]:
+    """Verify the JWT signature and expiry without accepting a token purpose."""
     try:
         header_b64, body_b64, sig_b64 = token.split(".")
         signing_input = f"{header_b64}.{body_b64}".encode("ascii")
@@ -76,11 +77,27 @@ def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
         if not hmac.compare_digest(expected_sig, actual_sig):
             return None
         payload = json.loads(_b64url_decode(body_b64).decode("utf-8"))
-        if int(payload.get("exp", 0)) < int(time.time()):
+        if not isinstance(payload, dict) or int(payload.get("exp", 0)) <= int(time.time()):
             return None
         return payload
     except Exception:
         return None
+
+
+def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
+    """Accept only short-lived access tokens; refresh tokens must never authorize API calls."""
+    payload = _decode_signed_token(token)
+    if not payload or payload.get("typ") != "access":
+        return None
+    return payload
+
+
+def decode_refresh_token(token: str) -> Optional[Dict[str, Any]]:
+    """Accept only refresh tokens for the dedicated refresh endpoint."""
+    payload = _decode_signed_token(token)
+    if not payload or payload.get("typ") != "refresh":
+        return None
+    return payload
 
 
 def mask_phone(phone: str) -> str:
