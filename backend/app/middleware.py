@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import threading
 import time
 from collections import defaultdict, deque
@@ -83,8 +84,19 @@ class ZeroTrustSecurityMiddleware(BaseHTTPMiddleware):
             # the Authorization header centrally so older routers that accept only the
             # header continue to enforce the same JWT checks without exposing tokens to JS.
             auth_hdr = request.headers.get("Authorization") or ""
+            session_token = request.cookies.get("valueos_access")
+            # Cookie-authenticated state changes use a double-submit CSRF token.
+            # Bearer-only integrations remain compatible and do not depend on browser cookies.
+            if session_token and not auth_hdr and request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+                csrf_cookie = request.cookies.get("valueos_csrf") or ""
+                csrf_header = request.headers.get("X-CSRF-Token") or ""
+                if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "CSRF token missing or invalid.", "code": "csrf_validation_failed"},
+                    )
+
             if not auth_hdr:
-                session_token = request.cookies.get("valueos_access")
                 if session_token:
                     scope_headers = list(request.scope.get("headers", []))
                     scope_headers.append((b"authorization", f"Bearer {session_token}".encode("latin-1")))
