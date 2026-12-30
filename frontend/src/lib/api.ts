@@ -69,7 +69,7 @@ async function sendRequest(base: string, path: string, options: RequestInit): Pr
 export async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   const base = getApiBase();
   let response = await sendRequest(base, path, options);
-  const isSessionEndpoint = /\\/auth\\/(login|refresh|logout)(?:[/?]|$)/i.test(path);
+  const isSessionEndpoint = /\/auth\/(login|refresh|logout)(?:[/?]|$)/i.test(path);
   const isStreamBody = typeof ReadableStream !== 'undefined' && options.body instanceof ReadableStream;
 
   // Access cookies are short-lived by design. Refresh once before surfacing an expired session.
