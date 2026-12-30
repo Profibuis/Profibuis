@@ -241,3 +241,24 @@ def test_deal_quote_preview_calculates_discount_and_gst_server_side(api_client):
     assert result["taxable_amount"] == round(result["subtotal"] - result["discount_amount"], 2)
     assert result["tax_amount"] == round(result["taxable_amount"] * result["tax_rate"], 2)
     assert result["total_amount"] == round(result["taxable_amount"] + result["tax_amount"], 2)
+
+
+def test_httponly_cookie_authenticates_legacy_header_only_routes(api_client):
+    from fastapi.testclient import TestClient
+
+    original_client, _ = api_client
+    bearer = original_client.headers["Authorization"]
+    token = bearer.split(" ", 1)[1]
+    cookie_client = TestClient(app)
+    cookie_client.cookies.set("valueos_access", token)
+
+    # These enterprise routes accept Authorization but do not declare a Cookie parameter.
+    # The security middleware must bridge the HttpOnly browser session consistently.
+    prospects = cookie_client.get("/api/v1/enterprise/growth/prospects")
+    suppressions = cookie_client.get("/api/v1/enterprise/growth/suppressions")
+
+    assert prospects.status_code == 200, prospects.text
+    assert isinstance(prospects.json(), list)
+    assert suppressions.status_code == 200, suppressions.text
+    assert isinstance(suppressions.json(), list)
+    cookie_client.close()
