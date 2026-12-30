@@ -1061,7 +1061,7 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
 
     by_name = {p.name: p for p in DEFAULT_PROVIDERS}
     assert by_name["OpenRouter"].model == "openrouter/qwen/qwen-2.5-72b-instruct:free"
-    assert by_name["Local Fallback"].model == "ollama/qwen2.5:3b"
+    assert by_name["Local Fallback"].model == "ollama/qwen3.5:9b"
 
     mt1 = client.post(
         "/api/v1/teri/chat",
@@ -1363,3 +1363,28 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
 
     assert _Path("frontend/public/manifest.webmanifest").is_file()
     assert _Path("frontend/public/sw.js").is_file()
+
+
+def test_oss_only_mode_never_uses_hosted_inference(monkeypatch):
+    from backend.app.llm_router import DEFAULT_PROVIDERS, LiteLLMModel
+
+    monkeypatch.setenv("OSS_ONLY_MODE", "true")
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("CEREBRAS_API_KEY", "test-key")
+    monkeypatch.setenv("HF_TOKEN", "test-key")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+
+    model = LiteLLMModel(providers=DEFAULT_PROVIDERS)
+    remote = [provider for provider in model.providers if not provider.optional_local]
+    assert all(model._is_provider_configured(provider) is False for provider in remote)
+
+
+def test_oss_only_mode_allows_explicit_test_transport():
+    from backend.app.llm_router import LiteLLMModel, ProviderSpec
+
+    model = LiteLLMModel(
+        providers=[ProviderSpec(name="Test", model="test/model", env_key="TEST_KEY")],
+        transport=lambda _spec, _messages: "test response",
+    )
+    assert model._is_provider_configured(model.providers[0]) is True
