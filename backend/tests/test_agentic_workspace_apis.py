@@ -262,3 +262,23 @@ def test_httponly_cookie_authenticates_legacy_header_only_routes(api_client):
     assert suppressions.status_code == 200, suppressions.text
     assert isinstance(suppressions.json(), list)
     cookie_client.close()
+
+
+def test_cookie_session_requires_double_submit_csrf_for_state_changes():
+    from fastapi.testclient import TestClient
+
+    client = TestClient(app)
+    client.cookies.set("valueos_access", "test-session-token")
+    client.cookies.set("valueos_csrf", "known-csrf-token")
+
+    blocked = client.post("/api/v1/auth/logout")
+    assert blocked.status_code == 403
+    assert blocked.json()["code"] == "csrf_validation_failed"
+
+    allowed = client.post(
+        "/api/v1/auth/logout",
+        headers={"X-CSRF-Token": "known-csrf-token"},
+    )
+    assert allowed.status_code == 200
+    assert allowed.json()["status"] == "logged_out"
+    client.close()
