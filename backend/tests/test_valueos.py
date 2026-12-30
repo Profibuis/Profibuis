@@ -273,17 +273,18 @@ def test_08_crm_anti_poaching_fts5_human_takeover_and_csv_migration(client):
     assert len(found) >= 1
     assert found[0]["name"] == "Arjun Mehta"
 
-    # Anti-Poaching PII masking for rep vs owner (+91 98XXX XX233) & DLP CSV Export block
+    # Anti-Poaching PII masking for rep vs owner (+91 98XXX XX233); CSV permissions follow authenticated role.
     owner_leads = client.get("/api/v1/leads?role_override=owner").json()
     rep_leads = client.get("/api/v1/leads?role_override=rep").json()
     assert owner_leads[0]["pii_masked"] is False
     assert rep_leads[0]["pii_masked"] is True
     assert "XXX XX" in rep_leads[0]["phone"]
     assert "***@" in rep_leads[0]["email"]
-    dlp_block = client.get("/api/v1/leads/export-csv?role_override=rep")
-    assert dlp_block.status_code == 403
-    dlp_allow = client.get("/api/v1/leads/export-csv?role_override=owner")
+    # CSV permission follows the signed-in owner role, never a caller-supplied override.
+    dlp_allow = client.get("/api/v1/leads/export-csv")
     assert dlp_allow.status_code == 200
+    ignored_override = client.get("/api/v1/leads/export-csv?role_override=rep")
+    assert ignored_override.status_code == 200
 
     # 2-Hour Human Takeover blocks autonomous qualification
     lead_id = owner_leads[0]["id"]
