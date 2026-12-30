@@ -19,9 +19,10 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     ...(options.headers as Record<string, string> || {}),
   };
   if (typeof window !== 'undefined') {
-    const token = window.localStorage.getItem('valueos_token');
-    if (token && !headers.Authorization) {
-      headers.Authorization = `Bearer ${token}`;
+    const method = (options.method || 'GET').toUpperCase();
+    const csrf = window.localStorage.getItem('profibuis_csrf') || '';
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && csrf && !headers['X-CSRF-Token']) {
+      headers['X-CSRF-Token'] = csrf;
     }
   }
   const res = await fetch(`${base}${path}`, {
@@ -35,7 +36,16 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   }
   const contentType = res.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {
-    return res.json();
+    const data = await res.json();
+    if (typeof window !== 'undefined') {
+      if (path.includes('/auth/login') && typeof data?.csrf_token === 'string') {
+        window.localStorage.setItem('profibuis_csrf', data.csrf_token);
+      }
+      if (path.includes('/auth/logout')) {
+        window.localStorage.removeItem('profibuis_csrf');
+      }
+    }
+    return data;
   }
   return (await res.text()) as unknown as T;
 }
