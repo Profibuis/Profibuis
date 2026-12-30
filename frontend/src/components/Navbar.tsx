@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Menu, Moon, Sun, X } from 'lucide-react';
+import { ProfibuisMark } from './BrandMark';
 
 export function Navbar() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -42,7 +43,7 @@ export function Navbar() {
       <div className="container">
         <nav className="glass-nav" aria-label="Primary Navigation">
           <Link href="/" className="nav-brand">
-            <span className="nav-brand-badge">P.</span>
+            <ProfibuisMark size={34} />
             <span className="nav-brand-name">Profibuis</span>
           </Link>
 
