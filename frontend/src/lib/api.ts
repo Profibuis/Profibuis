@@ -14,7 +14,12 @@ export function getApiBase(): string {
   const configured = (process.env.NEXT_PUBLIC_API_BASE || '').trim().replace(/\/+$/, '');
   if (configured) return configured;
   if (typeof window !== 'undefined') {
-    if (window.location.port === '3000') return 'http://127.0.0.1:8000';
+    if (window.location.port === '3000') {
+      const host = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+        ? window.location.hostname
+        : '127.0.0.1';
+      return `http://${host}:8000`;
+    }
     return '';
   }
   return 'http://127.0.0.1:8000';
