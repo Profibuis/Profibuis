@@ -49,8 +49,8 @@ jobs:
         run: npm run build
       - name: Validate Cloudflare Worker bundle and static assets
         run: |
-          npm install --no-save --package-lock=false wrangler
-          npx wrangler deploy --dry-run --outdir /tmp/profibuis-worker-dry-run --config wrangler.jsonc
+          npm install --no-save --package-lock=false wrangler@4.177.0
+          npx wrangler deploy --dry-run --outdir /tmp/profibuis-worker-dry-run --config ../wrangler.jsonc
       - name: Install Chromium smoke-test dependency
         run: |
           npm install --no-save --package-lock=false playwright
