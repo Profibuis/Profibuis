@@ -271,12 +271,15 @@ export function AgenticWorkspace() {
       headline: 'A faster, clearer way to manage customer relationships',
       booking_url: 'https://profibuis.com/signin/',
     };
-    const response = await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/${format}`, {
+    const requestOptions: RequestInit = {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', Accept: format === 'pdf' ? 'application/pdf' : 'image/png' },
       body: JSON.stringify(payload),
-    });
+    };
+    const response = format === 'png'
+      ? await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/png`, requestOptions)
+      : await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/pdf`, requestOptions);
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
       throw new Error(detail || `QR export failed (${response.status})`);
