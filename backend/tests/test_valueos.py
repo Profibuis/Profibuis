@@ -1425,9 +1425,5 @@ def test_cookie_authenticated_mutations_require_csrf(client):
     client.cookies.set("valueos_csrf", "expected-csrf")
     blocked = client.put("/api/v1/brand", json={"name": "No CSRF"})
     assert blocked.status_code == 403
-    accepted = client.put(
-        "/api/v1/brand",
-        json={"name": "CSRF Protected"},
-        headers={"X-CSRF-Token": "expected-csrf"},
-    )
-    assert accepted.status_code in {200, 403}
+    accepted = client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": "expected-csrf"})
+    assert accepted.status_code == 200
