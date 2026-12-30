@@ -26,12 +26,7 @@ jobs:
         env:
           ENV: test
           DATABASE_PATH: /tmp/profibuis_ci.db
-        run: pytest backend/tests -v
-      - name: Print large-dataset benchmark timings
-        env:
-          ENV: test
-          DATABASE_PATH: /tmp/profibuis_scale_bench.db
-        run: pytest backend/tests/test_large_dataset_scale.py -v -s
+        run: pytest backend/tests -v -s
 
   frontend:
     name: Frontend Static Build
