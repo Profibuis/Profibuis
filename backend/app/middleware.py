@@ -79,8 +79,19 @@ class ZeroTrustSecurityMiddleware(BaseHTTPMiddleware):
 
         # Strict tenant_id edge isolation when JWT + X-Tenant-Id are both supplied
         if path.startswith("/api/"):
-            x_tid = (request.headers.get("X-Tenant-Id") or "").strip()
+            # Authenticated browser sessions use an HttpOnly access cookie. Adapt it into
+            # the Authorization header centrally so older routers that accept only the
+            # header continue to enforce the same JWT checks without exposing tokens to JS.
             auth_hdr = request.headers.get("Authorization") or ""
+            if not auth_hdr:
+                session_token = request.cookies.get("valueos_access")
+                if session_token:
+                    scope_headers = list(request.scope.get("headers", []))
+                    scope_headers.append((b"authorization", f"Bearer {session_token}".encode("latin-1")))
+                    request.scope["headers"] = scope_headers
+                    auth_hdr = f"Bearer {session_token}"
+
+            x_tid = (request.headers.get("X-Tenant-Id") or "").strip()
             if x_tid and auth_hdr.lower().startswith("bearer "):
                 tok = auth_hdr.split(" ", 1)[1].strip()
                 if not tok.startswith("prf_live_"):
