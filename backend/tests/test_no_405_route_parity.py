@@ -226,6 +226,11 @@ def test_every_frontend_api_call_has_a_fastapi_method_and_path() -> None:
         for method, path, file_path in calls
         if not _route_matches(path, method)
     ]
+    unique_calls = sorted({(method, path) for method, path, _ in calls})
+    print(
+        f"API_ROUTE_PARITY scanned_calls={len(calls)} "
+        f"unique_method_paths={len(unique_calls)} unmatched={len(set(missing))}"
+    )
     if missing:
         openapi_paths = app.openapi().get("paths", {})
         sample = [
@@ -271,3 +276,7 @@ def test_static_and_reverse_proxy_configs_do_not_serve_api_as_static_content() -
     assert pages_proxy.is_file(), "Cloudflare Pages API proxy is missing."
     firebase = (ROOT / "firebase.json").read_text(encoding="utf-8")
     assert '"public": "frontend/out"' in firebase
+    next_config = (ROOT / "frontend" / "next.config.mjs").read_text(encoding="utf-8")
+    assert not re.search(r"rewrites\\s*[:=][^}]*?/api/", next_config, re.DOTALL), (
+        "next.config.mjs must not route API requests into the static export."
+    )
