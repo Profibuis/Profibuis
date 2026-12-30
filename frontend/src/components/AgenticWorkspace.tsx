@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { apiFetch, formatMoney } from '@/lib/api';
+import { ApiError, apiFetch, formatMoney } from '@/lib/api';
 import styles from './AgenticWorkspace.module.css';
 
 type ViewId = 'pipeline' | 'leads' | 'approvals' | 'workflows' | 'audit' | 'blueprint' | 'settings';
@@ -155,7 +155,32 @@ export function AgenticWorkspace() {
     await fetchAuditPage(previous);
   };
 
-  useEffect(() => { void loadData(0, ''); }, []);
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/v1/auth/me')
+      .then(() => {
+        if (active) void loadData(0, '');
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          window.location.replace('/signin/');
+          return;
+        }
+        setBanner(messageOf(error));
+        setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const signOut = async () => {
+    setBusy(true);
+    try {
+      await apiFetch('/api/v1/auth/logout', { method: 'POST' });
+    } finally {
+      window.location.replace('/signin/');
+    }
+  };
 
   const runAction = async (action: () => Promise<unknown>, success: string) => {
     setBusy(true);
@@ -443,7 +468,7 @@ export function AgenticWorkspace() {
   const contents: Record<ViewId, React.ReactNode> = {pipeline:pipelineView,leads:leadsView,approvals:approvalsView,workflows:workflowsView,audit:auditView,blueprint:blueprintView,settings:settingsView};
 
   return <main className={styles.workspace}>
-    <header className={styles.topBar}><a href="/" className={styles.brand}>Profibuis<span>OS</span></a><div className={styles.workspaceState}><i/>Workspace</div><button className={styles.secondary} onClick={()=>void loadData(offset,search)}>Sync data</button></header>
+    <header className={styles.topBar}><a href="/" className={styles.brand}>Profibuis<span>OS</span></a><div className={styles.workspaceState}><i/>Workspace</div><div className={styles.topActions}><button className={styles.secondary} onClick={()=>void loadData(offset,search)}>Sync data</button><button className={styles.secondary} onClick={()=>void signOut()}>Sign out</button></div></header>
     <div className={styles.layout}>
       <aside className={styles.leftRail}><span className={styles.railLabel}>WORKSPACE</span>{NAV.map((item)=><button key={item.id} className={view===item.id ? styles.navActive : styles.navButton} onClick={()=>setView(item.id)}><span className={styles.navIcon}>{item.icon}</span><span>{item.label}</span>{item.id==='approvals' && pendingCount>0 && <b className={styles.navBadge}>{pendingCount}</b>}</button>)}<div className={styles.railFoot}>Workspace-scoped data</div></aside>
       <section className={styles.canvas}>{banner && <div className={styles.banner} role="status">{banner}<button onClick={()=>setBanner('')}>×</button></div>}{loading && <div className={styles.loading}>Loading workspace…</div>}{contents[view]}</section>
