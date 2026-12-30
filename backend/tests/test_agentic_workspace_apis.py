@@ -133,6 +133,7 @@ def test_message_draft_is_versioned_and_human_approval_controls_release(api_clie
 
     queue = client.get("/api/v1/approvals?limit=20")
     assert queue.status_code == 200
+    assert queue.json()["pending_total"] >= 1
     assert any(row["id"] == item["id"] and row["draft_body"] == item["draft_body"] for row in queue.json()["items"])
 
     approved = client.post(
