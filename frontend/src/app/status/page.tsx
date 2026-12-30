@@ -24,15 +24,15 @@ const LIVE_ITEMS = [
   {
     name: 'Automated CI Checks',
     status: 'LIVE',
-    detail: 'GitHub Actions runs Python compileall, pytest, and Next.js static build on every push.',
+    detail: 'GitHub Actions runs Python compileall, pytest, and the Next.js static build on pushes to main and pull requests targeting main.',
   },
 ];
 
 const PENDING_ITEMS = [
   {
-    name: 'Always-On Backend Server & PostgreSQL + pgvector',
+    name: 'Production Backend & PostgreSQL Migration',
     status: 'PENDING COMPUTE',
-    detail: 'Self-hosted Docker Compose package (deploy/docker-compose.oss.yml) and PostgreSQL RLS schema are ready. No paid server or Render deployment has been activated.',
+    detail: 'The current application runtime uses SQLite WAL on a single host. PostgreSQL schema files are not connected to the application database adapter yet. The Docker Compose package now reflects the SQLite runtime; no paid server or Render deployment has been activated.',
   },
   {
     name: 'Self-Hosted GPU Worker (Morph & Large LLMs)',
@@ -78,7 +78,7 @@ export default function StatusPage() {
     <SunlitShell>
       <section className="section">
         <div className="container" style={{ maxWidth: 980 }}>
-          <div className="eyebrow">Open-Source Architecture &bull; Live System Status</div>
+          <div className="eyebrow">Open-Source Architecture &bull; Platform Transparency</div>
           <h1 style={{ fontSize: '2.1rem', marginBottom: 8 }}>{brand.name} Platform Transparency &amp; Status</h1>
           <p style={{ color: 'var(--ink-secondary)', fontSize: 15, maxWidth: 760, marginBottom: 28 }}>
             Honest status of what is currently live, what runs on open-source self-hostable infrastructure, and what
@@ -86,6 +86,9 @@ export default function StatusPage() {
             behind this page.
           </p>
 
+          <p style={{ color: 'var(--ink-muted)', fontSize: 12.5, marginBottom: 18 }}>
+            Status labels below describe the recorded deployment state and do not continuously probe service availability.
+          </p>
           <h2 style={{ fontSize: '1.25rem', marginBottom: 12 }}>Currently Live</h2>
           <div className="grid-2" style={{ marginBottom: 28 }}>
             {LIVE_ITEMS.map((item) => (
