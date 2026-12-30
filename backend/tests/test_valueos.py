@@ -213,8 +213,8 @@ def test_05_auto_mcp_context_resolution(client):
 def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
     inr = client.get("/api/v1/billing/pricing?currency=INR").json()
     usd = client.get("/api/v1/billing/pricing?currency=USD").json()
-    assert [t["price"] for t in inr["tiers"]] == [999, 2500, 3500, 6500, 19500]
-    assert [t["price"] for t in usd["tiers"]] == [19, 49, 79, 149, 349]
+    assert [t["price"] for t in inr["tiers"]] == [599, 999, 1999, 2999, 0]
+    assert [t["price"] for t in usd["tiers"]] == [9, 15, 29, 45, 0]
 
     # Fixed-price refusal
     neg = client.post(
@@ -230,7 +230,7 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
         "/api/v1/billing/checkout",
         json={"tier_id": "tier_2_growth", "currency": "INR", "customer_name": "City Motors"},
     ).json()
-    assert chk["subtotal"] == 3500.0
+    assert chk["subtotal"] == 999.0
     assert chk["trial_credit_applied"] == 999.0
     assert chk["payment_provider"] == "razorpay_upi"
     assert chk["invoice_number"].startswith("PRF-")
