@@ -38,7 +38,7 @@ DEFAULT_PROVIDERS: List[ProviderSpec] = [
     ProviderSpec(name="OpenRouter", model="openrouter/qwen/qwen-2.5-72b-instruct:free", env_key="OPENROUTER_API_KEY"),
     ProviderSpec(
         name="Local Fallback",
-        model="ollama/qwen2.5:3b",
+        model=os.getenv("OLLAMA_MODEL", "ollama/qwen3.5:9b").strip() or "ollama/qwen3.5:9b",
         env_key="OLLAMA_API_BASE",
         is_free_cloud=False,
         optional_local=True,
@@ -96,8 +96,14 @@ class LiteLLMModel:
     def _is_provider_configured(self, spec: ProviderSpec) -> bool:
         if self.transport is not None:
             return True
+
+        # OSS_ONLY_MODE is an enforcement gate, not a marketing label: when enabled,
+        # no hosted inference provider is contacted, even if an API key is present.
+        oss_only = os.getenv("OSS_ONLY_MODE", "true").strip().lower() not in {"0", "false", "no"}
         if spec.optional_local:
             return self._ollama_reachable()
+        if oss_only:
+            return False
         if spec.name == "Hugging Face":
             return bool(_hf_token())
         return bool(os.getenv(spec.env_key, "").strip())
@@ -262,7 +268,7 @@ class LiteLLMModel:
                     "priority": idx,
                     "provider": spec.name,
                     "model": spec.model,
-                    "configured": True if spec.name == "Local Fallback" else self._is_provider_configured(spec),
+                    "configured": self._is_provider_configured(spec),
                     "circuit_state": cb.state,
                     "status_label": "Operational" if cb.state == "CLOSED" else "Cooling Down",
                     "failures": cb.failures,
