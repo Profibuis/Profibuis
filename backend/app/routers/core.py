@@ -973,46 +973,13 @@ async def payment_webhook(
     x_valueos_timestamp: Optional[str] = Header(default=None),
     x_valueos_signature: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
-    secret = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
-    if not secret:
-        raise HTTPException(status_code=503, detail="Payment webhook secret is not configured.")
-    raw_body = await request.body()
-    if not verify_webhook_hmac(secret, x_valueos_timestamp, x_valueos_signature, raw_body, max_skew_seconds=300):
-        raise HTTPException(status_code=401, detail="Invalid or replayed webhook signature.")
-    try:
-        payload = json.loads(raw_body.decode("utf-8"))
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
-
-    event_id = str(payload.get("event_id") or payload.get("id") or "").strip()
-    event_type = str(payload.get("event_type") or payload.get("event") or "").strip().lower()
-    inv_id = str(payload.get("invoice_id") or "").strip()
-    if not event_id:
-        raise HTTPException(status_code=400, detail="Missing webhook event_id.")
-    if event_type and event_type not in {"invoice.paid", "payment.captured", "subscription.activated"}:
-        return {"status": "ignored", "event_id": event_id, "event_type": event_type}
-
-    now = datetime.now(timezone.utc).isoformat()
-    with db_session() as conn:
-        seen = conn.execute("SELECT event_id FROM processed_webhook_events WHERE event_id = ?", (event_id,)).fetchone()
-        if seen:
-            return {"status": "duplicate_ignored", "event_id": event_id}
-        if inv_id:
-            inv = conn.execute("SELECT id, currency, total_amount FROM billing_invoices WHERE id = ?", (inv_id,)).fetchone()
-            if not inv:
-                raise HTTPException(status_code=404, detail="Invoice not found.")
-            if payload.get("currency") and str(payload["currency"]).upper() != str(inv["currency"]).upper():
-                raise HTTPException(status_code=400, detail="Webhook currency mismatch.")
-            if payload.get("amount") is not None and abs(float(payload["amount"]) - float(inv["total_amount"])) > 0.01:
-                raise HTTPException(status_code=400, detail="Webhook amount mismatch.")
-        conn.execute(
-            "INSERT INTO processed_webhook_events (event_id, provider, event_type, invoice_id, processed_at) VALUES (?, ?, ?, ?, ?)",
-            (event_id, str(payload.get("provider") or "razorpay"), event_type or "payment.verified", inv_id, now),
-        )
-    if inv_id:
-        return complete_checkout_payment(inv_id)
-    return {"status": "verified", "event_id": event_id}
-
+    # Checkout session creation currently produces no provider order or payment URL.
+    # A signed webhook alone is not proof of a payment against an invoice. Keep settlement
+    # closed until a real provider adapter, order/payment ID binding, and end-to-end tests exist.
+    raise HTTPException(
+        status_code=503,
+        detail="Live payments are disabled until provider checkout and payment-to-invoice verification are implemented.",
+    )
 
 @router.get("/billing/invoices")
 def list_invoices(
