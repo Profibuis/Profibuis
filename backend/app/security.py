@@ -55,7 +55,7 @@ def create_access_token(payload: Dict[str, Any], expires_seconds: int = 900) -> 
 
 def create_refresh_token(payload: Dict[str, Any], expires_seconds: int = 604800) -> str:
     header = {"alg": "HS256", "typ": "JWT"}
-    body = {**payload, "typ": "refresh", "jti": os.urandom(8).hex(), "exp": int(time.time()) + expires_seconds}
+    body = {**payload, "typ": "refresh", "jti": os.urandom(16).hex(), "exp": int(time.time()) + expires_seconds}
     segments = [
         _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8")),
         _b64url_encode(json.dumps(body, separators=(",", ":")).encode("utf-8")),
