@@ -23,7 +23,11 @@
 - **Cloudflare preview:** a frontend build is not an inference deployment.
 - **Cost:** a self-hosted open-weight model avoids per-token API charges but still incurs GPU/CPU hosting, power, storage, bandwidth, operations and backup costs. No zero-cost uptime guarantee is claimed.
 
-The premium Qwen4 candidate's BF16 repository footprint is larger than 113 GB. Its `min_ram_gb_estimate` in the registry is a planning floor, not a substitute for GPU-memory sizing. Production sizing must include quantized weight format, runtime overhead, context length, KV cache, concurrency, batching and failover reserve.
+The premium Qwen4 candidate's BF16 repository footprint is about 114 GB. Ollama currently lists a Q4_K_M tag at about 37 GB; this still requires a capable host, and quantization can affect output quality. Its `min_ram_gb_estimate` in the registry is a planning floor, not a substitute for GPU-memory sizing. Production sizing must include quantized weight format, runtime overhead, context length, KV cache, concurrency, batching and failover reserve.
+
+## Zero-subscription runtime enforcement
+
+`OSS_ONLY_MODE=true` (default) disables all hosted API providers in `backend/app/llm_router.py`, even when API keys happen to be present. The local Ollama provider is the only model-backed route allowed in this mode; otherwise the deterministic grounded fallback is returned. The default local candidate is `ollama/qwen3.5:9b` (approximately 6.6–7.6 GB per the Ollama library), but it is not considered available until Ollama responds and the model has been pulled. Set `OLLAMA_MODEL` to an installed local model and enable `OLLAMA_AUTO_PROBE=true` only after the local service is secured. To permit hosted inference, an operator must explicitly set `OSS_ONLY_MODE=false` and accept the provider's own quotas, privacy terms and potential charges.
 
 ## Qualification dataset
 
