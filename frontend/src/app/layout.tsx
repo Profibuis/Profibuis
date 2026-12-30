@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: '%s | Profibuis',
   },
   description:
-    'Profibuis: the AI CRM that moves your business forward. 16 native modules, 12 AI agents, flat workspace pricing, and human approval before invoices are sent.',
+    'Profibuis brings customer records, pipeline, team workflows, AI assistance and human approvals into one adaptable workspace. 18 connected workspace modules, 12 specialist AI agents, flat workspace pricing, and human approval before invoices are sent.',
   applicationName: DEFAULT_BRAND_CONFIG.name,
   keywords: ['Profibuis', 'Profibuis CRM', 'Profibuis AI', 'AI CRM', 'Autonomous Business Operating System'],
   alternates: {
