@@ -41,6 +41,8 @@ export function AgenticWorkspace() {
   const [dealOffset, setDealOffset] = useState(0);
   const [hasMoreDeals, setHasMoreDeals] = useState(false);
   const [dealTotal, setDealTotal] = useState(0);
+  const [dealDiscounts, setDealDiscounts] = useState<Record<string, string>>({});
+  const [dealQuotes, setDealQuotes] = useState<Record<string, Row>>({});
   const [pendingApprovalTotal, setPendingApprovalTotal] = useState(0);
   const [approvalCursor, setApprovalCursor] = useState<string | null>(null);
   const [approvalNextCursor, setApprovalNextCursor] = useState<string | null>(null);
@@ -178,6 +180,25 @@ export function AgenticWorkspace() {
       }),
       'Moved ' + deal.title + ' to ' + stage + '.',
     );
+  };
+
+  const previewDealQuote = async (deal: Row) => {
+    setBusy(true);
+    setBanner('');
+    try {
+      const response = await apiFetch<Row>(`/api/v1/deals/${deal.deal_id}/quote-preview`, {
+        method: 'POST',
+        body: JSON.stringify({
+          discount_percent: Number(dealDiscounts[deal.deal_id] || 0),
+          currency: deal.currency || 'INR',
+        }),
+      });
+      setDealQuotes((current) => ({ ...current, [deal.deal_id]: response }));
+    } catch (error) {
+      setBanner(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const approvalAction = (item: Row, action: 'approve' | 'reject') => {
@@ -322,6 +343,22 @@ export function AgenticWorkspace() {
               <small>{deal.name} · {deal.company || 'Direct client'}</small>
               <strong>{formatMoney(Number(deal.value || 0),deal.currency || 'INR')}</strong>
               <label>Move stage<select value={deal.stage} disabled={busy} onChange={(event) => moveDeal(deal,event.target.value)}>{stages.map((next) => <option key={next}>{next}</option>)}</select></label>
+              <div className={styles.dealQuoteControls}>
+                <label>Discount % <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={dealDiscounts[deal.deal_id] ?? '0'}
+                  onChange={(event) => setDealDiscounts((current) => ({ ...current, [deal.deal_id]: event.target.value }))}
+                /></label>
+                <button className={styles.textButton} disabled={busy} onClick={() => void previewDealQuote(deal)}>Preview discount + GST</button>
+                {dealQuotes[deal.deal_id] && <div className={styles.quoteSummary}>
+                  <span>Discount <b>{formatMoney(dealQuotes[deal.deal_id].discount_amount,dealQuotes[deal.deal_id].currency)}</b></span>
+                  <span>GST ({(Number(dealQuotes[deal.deal_id].tax_rate || 0)*100).toFixed(1)}%) <b>{formatMoney(dealQuotes[deal.deal_id].tax_amount,dealQuotes[deal.deal_id].currency)}</b></span>
+                  <strong>Total incl. GST {formatMoney(dealQuotes[deal.deal_id].total_amount,dealQuotes[deal.deal_id].currency)}</strong>
+                </div>}
+              </div>
             </article>)}
             {!rows.length && <div className={styles.emptyColumn}>No deals in this stage.</div>}
           </section>;
