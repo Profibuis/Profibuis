@@ -201,3 +201,18 @@
   .searchRow .primary { min-height:40px; }
   .pager { justify-content:space-between; }
 }
+
+
+.topActions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .topActions {
+    gap: 6px;
+  }
+}
