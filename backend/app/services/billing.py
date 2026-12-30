@@ -34,6 +34,8 @@ def get_pricing_catalog(currency: str = "INR") -> Dict[str, Any]:
     curr_meta = SUPPORTED_CURRENCIES[curr]
     tiers_out: List[Dict[str, Any]] = []
     for tier in PRICING_TIERS:
+        if tier.get("public", True) is False:
+            continue
         price = tier["prices"][curr]
         tiers_out.append(
             {

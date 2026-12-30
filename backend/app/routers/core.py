@@ -30,6 +30,7 @@ from ..security import (
     create_access_token,
     create_refresh_token,
     decode_access_token,
+    decode_refresh_token,
     sanitize_html_xss,
     screen_malicious_input,
     verify_password,
@@ -311,8 +312,8 @@ def refresh_auth(
 ) -> Dict[str, Any]:
     if not valueos_refresh:
         raise HTTPException(status_code=401, detail="Missing refresh token")
-    payload = decode_access_token(valueos_refresh)
-    if not payload or payload.get("typ") != "refresh":
+    payload = decode_refresh_token(valueos_refresh)
+    if not payload:
         raise HTTPException(status_code=401, detail="Invalid refresh token")
     claims = {
         "sub": payload["sub"],
