@@ -848,7 +848,7 @@ export function AgenticWorkspace() {
           {showAssistant ? <PanelRightClose size={15}/> : <PanelRightOpen size={15}/>}
           <span>Teri</span>
         </button>
-        <button className={styles.signOutButton} onClick={()=>void signOut()}>
+        <button className={styles.signOutButton} aria-label="Sign out" onClick={()=>void signOut()}>
           <LogOut size={14}/><span>Sign out</span>
         </button>
       </div>
