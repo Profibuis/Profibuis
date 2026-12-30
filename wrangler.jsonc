@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "profibuis",
+  "main": "./frontend/worker.ts",
+  "compatibility_date": "2026-12-28",
+  "assets": {
+    "directory": "./frontend/out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api", "/api/*"],
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "routes": [
+    { "pattern": "profibuis.com", "custom_domain": true },
+    { "pattern": "www.profibuis.com", "custom_domain": true }
+  ]
+}

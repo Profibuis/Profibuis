@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Menu, Moon, Sun, X } from 'lucide-react';
+import { ProfibuisMark } from './BrandMark';
 
 export function Navbar() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -31,12 +32,10 @@ export function Navbar() {
   };
 
   const navLinks = [
-    { label: 'Home', href: '/' },
-    { label: 'Features', href: '/#features' },
+    { label: 'Product', href: '/#product' },
     { label: 'Modules', href: '/#modules' },
-    { label: 'Pricing', href: '/#pricing' },
-    { label: 'FAQ', href: '/#faq' },
-    { label: 'Sandbox', href: '/sandbox/' },
+    { label: 'Agents', href: '/#agents' },
+    { label: 'Workflows', href: '/#workflows' },
   ];
 
   return (
@@ -44,7 +43,7 @@ export function Navbar() {
       <div className="container">
         <nav className="glass-nav" aria-label="Primary Navigation">
           <Link href="/" className="nav-brand">
-            <span className="nav-brand-badge">P.</span>
+            <ProfibuisMark size={34} />
             <span className="nav-brand-name">Profibuis</span>
           </Link>
 
@@ -67,12 +66,10 @@ export function Navbar() {
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
 
-            <Link href="/dashboard/" className="nav-signin-link">
-              Sign in
-            </Link>
+            <Link href="/signin/" className="nav-link-item">Sign in</Link>
 
-            <Link href="/#demo-form" className="btn-grad btn-sm">
-              <span>Get Started Free</span>
+            <Link href="/dashboard/" className="btn-grad btn-sm">
+              <span>Launch Workspace</span>
               <ArrowRight size={14} />
             </Link>
 
@@ -100,20 +97,14 @@ export function Navbar() {
                 {item.label}
               </Link>
             ))}
+            <Link href="/signin/" className="nav-mobile-link" onClick={() => setMobileOpen(false)}>Sign in</Link>
             <div className="nav-mobile-cta">
               <Link
                 href="/dashboard/"
-                className="btn-glass btn-full"
-                onClick={() => setMobileOpen(false)}
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/#demo-form"
                 className="btn-grad btn-full"
                 onClick={() => setMobileOpen(false)}
               >
-                <span>Get Started Free</span>
+                <span>Launch Workspace</span>
                 <ArrowRight size={15} />
               </Link>
             </div>

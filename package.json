@@ -1,0 +1,16 @@
+{
+  "name": "profibuis-cloudflare-build",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "scripts": {
+    "build": "npm --prefix frontend ci --no-audit --no-fund && npm --prefix frontend run build",
+    "deploy": "wrangler deploy --config wrangler.jsonc"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

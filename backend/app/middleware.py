@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import threading
 import time
 from collections import defaultdict, deque
@@ -79,8 +80,30 @@ class ZeroTrustSecurityMiddleware(BaseHTTPMiddleware):
 
         # Strict tenant_id edge isolation when JWT + X-Tenant-Id are both supplied
         if path.startswith("/api/"):
-            x_tid = (request.headers.get("X-Tenant-Id") or "").strip()
+            # Authenticated browser sessions use an HttpOnly access cookie. Adapt it into
+            # the Authorization header centrally so older routers that accept only the
+            # header continue to enforce the same JWT checks without exposing tokens to JS.
             auth_hdr = request.headers.get("Authorization") or ""
+            session_token = request.cookies.get("valueos_access")
+            # Cookie-authenticated state changes use a double-submit CSRF token.
+            # Bearer-only integrations remain compatible and do not depend on browser cookies.
+            if session_token and not auth_hdr and request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+                csrf_cookie = request.cookies.get("valueos_csrf") or ""
+                csrf_header = request.headers.get("X-CSRF-Token") or ""
+                if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "CSRF token missing or invalid.", "code": "csrf_validation_failed"},
+                    )
+
+            if not auth_hdr:
+                if session_token:
+                    scope_headers = list(request.scope.get("headers", []))
+                    scope_headers.append((b"authorization", f"Bearer {session_token}".encode("latin-1")))
+                    request.scope["headers"] = scope_headers
+                    auth_hdr = f"Bearer {session_token}"
+
+            x_tid = (request.headers.get("X-Tenant-Id") or "").strip()
             if x_tid and auth_hdr.lower().startswith("bearer "):
                 tok = auth_hdr.split(" ", 1)[1].strip()
                 if not tok.startswith("prf_live_"):

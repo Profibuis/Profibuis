@@ -971,20 +971,24 @@ export function AnalyticsModule({
       <div className="card">
         <div className="eyebrow">Exportable Financial &amp; CRM Reports</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={async () => {
-              try {
-                const res = await apiFetch(`/api/v1/leads/export-csv?role_override=${roleView}`);
-                setExportOut(res.csv_content);
-              } catch (e: any) {
-                onBanner(e.message || 'Blocked for rep role.');
-              }
-            }}
-          >
-            CSV Export ({roleView})
-          </button>
+          {['owner', 'admin'].includes(roleView.toLowerCase()) ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={async () => {
+                try {
+                  const res = await apiFetch('/api/v1/leads/export-csv');
+                  setExportOut(res.csv_content);
+                } catch (e: any) {
+                  onBanner(e.message || 'CSV export is restricted to workspace owners and admins.');
+                }
+              }}
+            >
+              CSV Export ({roleView})
+            </button>
+          ) : (
+            <span className="pill pill-amber">CSV export is limited to workspace owners and admins</span>
+          )}
           {(['tally', 'quickbooks', 'xero'] as const).map((fmt) => (
             <button
               key={fmt}
