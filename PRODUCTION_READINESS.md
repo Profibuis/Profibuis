@@ -6,7 +6,7 @@ This document describes the verified code posture of the current deployment bran
 
 - JWT validation distinguishes access tokens from refresh tokens and rejects a refresh token presented as a bearer access token.
 - Refresh sessions are recorded in SQLite, rotated once under a write transaction, revalidated against the current user row, and revoked on logout.
-- Refresh credentials are only returned as an HttpOnly cookie, not in the login JSON response. The browser client uses a CSRF header for cookie-authenticated mutations and no longer reads a bearer token from localStorage.
+- Refresh credentials are only returned as an HttpOnly cookie, not in the login JSON response. The browser client uses a CSRF header for cookie-authenticated mutations, automatically refreshes expired sessions once per tab, and no longer reads a bearer token from localStorage.
 - Production startup replaces weak or placeholder JWT/admin secrets with persistent generated values and refuses to fall back to ephemeral secrets if the data directory cannot be written.
 - New database backups use authenticated AES-256-GCM encryption with a per-backup salt and nonce; the verifier retains read compatibility for existing v1 backup envelopes.
 - Public pricing IDs and amounts match the website catalogue: Basic ₹599, Growth ₹999, Professional ₹1,999, Business ₹2,999 and quote-only Enterprise. Historical plan identifiers are mapped to canonical IDs.
