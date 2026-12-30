@@ -81,7 +81,7 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
   await page.waitForTimeout(300);
   if (path.startsWith('/signin/')) {
     await page.getByLabel('Work email').waitFor();
-    await page.getByLabel('Password').waitFor();
+    await page.getByRole('textbox', { name: 'Password' }).waitFor();
     await page.getByRole('button', { name: /sign in to profibuis/i }).waitFor();
   }
   if (path.startsWith('/dashboard/') && anonymous && !page.url().includes('/signin/')) {
