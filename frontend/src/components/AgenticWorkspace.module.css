@@ -101,6 +101,13 @@
 .dealCard small { color:#929db0; font-size:10px; }
 .dealCard strong { color:#252f4b; font-size:14px; }
 .dealCard label { font-size:10px; color:#8b95a9; display:grid; gap:4px; }
+.dealQuoteControls { display:grid; gap:7px; border-top:1px solid #eef0f5; padding-top:8px; }
+.dealQuoteControls label { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.dealQuoteControls input { width:58px; height:26px; border:1px solid #e7eaf2; border-radius:7px; padding:0 6px; font-size:10px; color:#56627b; }
+.quoteSummary { display:grid; gap:5px; padding:8px; border-radius:8px; background:#f7f7ff; color:#858fa4; font-size:9px; }
+.quoteSummary span { display:flex; justify-content:space-between; gap:8px; }
+.quoteSummary b,.quoteSummary strong { color:#4c4b9d; }
+.quoteSummary strong { border-top:1px solid #e5e4fa; padding-top:6px; font-size:10px; }
 .dealCard select { width:100%; height:30px; border:1px solid #e7eaf2; border-radius:7px; background:#fbfcff; padding:0 7px; color:#56627b; font-size:10px; }
 .emptyColumn { padding:18px 6px; color:#9ba5b6; font-size:11px; text-align:center; }
 .note { background:#f4f5fa; border:1px solid #e9ecf3; border-radius:10px; color:#8993a5; font-size:10px; line-height:1.5; padding:10px 12px; margin-top:12px; }
