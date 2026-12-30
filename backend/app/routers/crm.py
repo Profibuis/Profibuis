@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from ..config import get_settings
 from ..agents.registry import ALL_AGENTS
+from ..config import SUPPORTED_CURRENCIES
 from ..db import db_session, sync_lead_fts
 from ..security import (
     apply_anti_poaching_mask,
@@ -86,6 +87,11 @@ def _ensure_lead_audit_table(conn: Any) -> None:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_lead_audit_ws_lead ON lead_audit_history (workspace_id, lead_id, changed_at DESC, id DESC)"
     )
+
+
+class DealQuotePreviewRequest(BaseModel):
+    discount_percent: float = Field(default=0.0, ge=0.0, le=100.0)
+    currency: str = Field(default="INR", min_length=3, max_length=3)
 
 
 class QualifyLeadRequest(BaseModel):
@@ -250,6 +256,50 @@ def list_pipeline_deals(
         "total": total,
         "has_more": next_offset < total,
         "next_offset": next_offset if next_offset < total else None,
+    }
+
+
+@router.post("/deals/{deal_id}/quote-preview")
+def preview_deal_quote(
+    deal_id: str,
+    body: DealQuotePreviewRequest,
+    authorization: Optional[str] = Header(default=None),
+    valueos_access: Optional[str] = Cookie(default=None),
+    x_tenant_id: Optional[str] = Header(default=None),
+) -> Dict[str, Any]:
+    """Server-calculated quote preview; does not create an invoice or initiate payment."""
+    user = resolve_user_from_auth(authorization, valueos_access, x_tenant_id)
+    with db_session() as conn:
+        lead = conn.execute(
+            "SELECT id, workspace_id, estimated_value, currency FROM leads WHERE id = ? AND workspace_id = ?",
+            (deal_id, user["workspace_id"]),
+        ).fetchone()
+    if not lead:
+        raise HTTPException(status_code=404, detail="Deal not found in this workspace.")
+    currency = (body.currency or lead["currency"] or "INR").upper()
+    currency_meta = SUPPORTED_CURRENCIES.get(currency)
+    if not currency_meta:
+        raise HTTPException(status_code=400, detail="Unsupported quote currency.")
+    subtotal = round(max(0.0, float(lead["estimated_value"] or 0.0)), 2)
+    discount_percent = float(body.discount_percent)
+    discount_amount = round(subtotal * discount_percent / 100.0, 2)
+    taxable_amount = round(max(0.0, subtotal - discount_amount), 2)
+    tax_rate = float(currency_meta["tax_rate"])
+    tax_amount = round(taxable_amount * tax_rate, 2)
+    total_amount = round(taxable_amount + tax_amount, 2)
+    return {
+        "deal_id": deal_id,
+        "currency": currency,
+        "subtotal": subtotal,
+        "discount_percent": discount_percent,
+        "discount_amount": discount_amount,
+        "taxable_amount": taxable_amount,
+        "tax_rate": tax_rate,
+        "tax_amount": tax_amount,
+        "total_amount": total_amount,
+        "quote_preview_only": True,
+        "invoice_created": False,
+        "payment_initiated": False,
     }
 
 
