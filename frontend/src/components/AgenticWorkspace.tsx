@@ -38,7 +38,16 @@ export function AgenticWorkspace() {
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [dealOffset, setDealOffset] = useState(0);
+  const [hasMoreDeals, setHasMoreDeals] = useState(false);
   const [dealTotal, setDealTotal] = useState(0);
+  const [pendingApprovalTotal, setPendingApprovalTotal] = useState(0);
+  const [approvalCursor, setApprovalCursor] = useState<string | null>(null);
+  const [approvalNextCursor, setApprovalNextCursor] = useState<string | null>(null);
+  const [approvalCursorStack, setApprovalCursorStack] = useState<Array<string | null>>([]);
+  const [auditCursor, setAuditCursor] = useState<string | null>(null);
+  const [auditNextCursor, setAuditNextCursor] = useState<string | null>(null);
+  const [auditCursorStack, setAuditCursorStack] = useState<Array<string | null>>([]);
   const [copilotInput, setCopilotInput] = useState('');
   const [copilotReply, setCopilotReply] = useState('');
   const [draft, setDraft] = useState<Row | null>(null);
@@ -54,13 +63,13 @@ export function AgenticWorkspace() {
     const found = Array.from(new Set(deals.map((d) => d.stage).filter(Boolean)));
     return found.length ? found : ['New Inquiry','Qualified Lead','Quote Sent','Closed Won'];
   }, [blueprint, deals]);
-  const pendingCount = approvals.filter((item) => item.status === 'PENDING_APPROVAL').length;
+  const pendingCount = pendingApprovalTotal;
 
-  const loadData = useCallback(async (page = offset, term = search) => {
+  const loadData = useCallback(async (page = offset, term = search, dealPage = dealOffset) => {
     setLoading(true);
     const q = term.trim() ? '&q=' + encodeURIComponent(term.trim()) : '';
     const results = await Promise.allSettled([
-      apiFetch<Row>('/api/v1/deals?limit=60&offset=' + page + q),
+      apiFetch<Row>('/api/v1/deals?limit=60&offset=' + dealPage + q),
       apiFetch<Row[]>('/api/v1/leads?limit=50&offset=' + page + q),
       apiFetch<Row>('/api/v1/approvals?limit=50'),
       apiFetch<Row>('/api/v1/audit-logs?limit=50'),
@@ -70,6 +79,7 @@ export function AgenticWorkspace() {
     if (results[0].status === 'fulfilled') {
       setDeals(results[0].value.items || []);
       setDealTotal(Number(results[0].value.total || 0));
+      setHasMoreDeals(Boolean(results[0].value.has_more));
     } else {
       setBanner(messageOf(results[0].reason));
     }
@@ -78,8 +88,19 @@ export function AgenticWorkspace() {
       setLeads(rows);
       setHasMore(rows.length === 50);
     }
-    if (results[2].status === 'fulfilled') setApprovals(results[2].value.items || []);
-    if (results[3].status === 'fulfilled') setAudit(results[3].value.items || []);
+    if (results[2].status === 'fulfilled') {
+      setApprovals(results[2].value.items || []);
+      setPendingApprovalTotal(Number(results[2].value.pending_total ?? (results[2].value.items || []).filter((item: Row) => item.status === 'PENDING_APPROVAL').length));
+      setApprovalCursor(null);
+      setApprovalNextCursor(results[2].value.next_cursor || null);
+      setApprovalCursorStack([]);
+    }
+    if (results[3].status === 'fulfilled') {
+      setAudit(results[3].value.items || []);
+      setAuditCursor(null);
+      setAuditNextCursor(results[3].value.next_cursor || null);
+      setAuditCursorStack([]);
+    }
     if (results[4].status === 'fulfilled') setWorkflows(Array.isArray(results[4].value) ? results[4].value : []);
     if (results[5].status === 'fulfilled') {
       const activeBlueprint = results[5].value as Row;
@@ -87,7 +108,50 @@ export function AgenticWorkspace() {
       setBlueprintInput((current) => current || activeBlueprint.sector_label || '');
     }
     setLoading(false);
-  }, [offset, search]);
+  }, [offset, search, dealOffset]);
+
+  const fetchApprovalPage = async (cursor: string | null) => {
+    const query = cursor ? '&cursor=' + encodeURIComponent(cursor) : '';
+    const result = await apiFetch<Row>('/api/v1/approvals?limit=50' + query);
+    setApprovals(result.items || []);
+    setPendingApprovalTotal(Number(result.pending_total ?? (result.items || []).filter((item: Row) => item.status === 'PENDING_APPROVAL').length));
+    setApprovalCursor(cursor);
+    setApprovalNextCursor(result.next_cursor || null);
+  };
+
+  const nextApprovalPage = async () => {
+    if (!approvalNextCursor) return;
+    setApprovalCursorStack((stack) => [...stack, approvalCursor]);
+    await fetchApprovalPage(approvalNextCursor);
+  };
+
+  const previousApprovalPage = async () => {
+    if (!approvalCursorStack.length) return;
+    const previous = approvalCursorStack[approvalCursorStack.length - 1];
+    setApprovalCursorStack((stack) => stack.slice(0, -1));
+    await fetchApprovalPage(previous);
+  };
+
+  const fetchAuditPage = async (cursor: string | null) => {
+    const query = cursor ? '&cursor=' + encodeURIComponent(cursor) : '';
+    const result = await apiFetch<Row>('/api/v1/audit-logs?limit=50' + query);
+    setAudit(result.items || []);
+    setAuditCursor(cursor);
+    setAuditNextCursor(result.next_cursor || null);
+  };
+
+  const nextAuditPage = async () => {
+    if (!auditNextCursor) return;
+    setAuditCursorStack((stack) => [...stack, auditCursor]);
+    await fetchAuditPage(auditNextCursor);
+  };
+
+  const previousAuditPage = async () => {
+    if (!auditCursorStack.length) return;
+    const previous = auditCursorStack[auditCursorStack.length - 1];
+    setAuditCursorStack((stack) => stack.slice(0, -1));
+    await fetchAuditPage(previous);
+  };
 
   useEffect(() => { void loadData(0, ''); }, []);
 
@@ -263,6 +327,19 @@ export function AgenticWorkspace() {
           </section>;
         })}
       </div>
+      <div className={styles.pager}>
+        <button className={styles.secondary} disabled={dealOffset === 0} onClick={() => {
+          const next = Math.max(0, dealOffset - 60);
+          setDealOffset(next);
+          void loadData(offset, search, next);
+        }}>Previous deals</button>
+        <span>Showing {deals.length ? dealOffset + 1 : 0}–{dealOffset + deals.length} of {dealTotal}</span>
+        <button className={styles.secondary} disabled={!hasMoreDeals} onClick={() => {
+          const next = dealOffset + 60;
+          setDealOffset(next);
+          void loadData(offset, search, next);
+        }}>Next deals</button>
+      </div>
       <div className={styles.note}>Deals are currently projected from lead stage and estimated value fields. GST is displayed only for invoices calculated by the billing service.</div>
     </div>
   );
@@ -281,6 +358,11 @@ export function AgenticWorkspace() {
   const approvalsView = (
     <div className={styles.view}>
       <div className={styles.viewHead}><div><span className={styles.eyebrow}>HUMAN-IN-THE-LOOP</span><h1>Approvals Gate <i>{pendingCount}</i></h1><p>Review drafts and server-calculated invoice totals before downstream actions.</p></div><button className={styles.secondary} onClick={() => void loadData(offset,search)}>Refresh</button></div>
+      <div className={styles.pager}>
+        <button className={styles.secondary} disabled={!approvalCursorStack.length} onClick={() => void previousApprovalPage()}>Previous approvals</button>
+        <span>{pendingCount.toLocaleString()} pending across this workspace</span>
+        <button className={styles.secondary} disabled={!approvalNextCursor} onClick={() => void nextApprovalPage()}>Next approvals</button>
+      </div>
       <div className={styles.approvalList}>{approvals.map((item) => <article className={styles.approvalCard} key={item.id}>
         <div className={styles.approvalMeta}><span className={styles.status}>{item.status}</span><small>{String(item.entity_type).toUpperCase()} · v{item.version || 1}</small></div>
         {editId === item.id ? <><textarea className={styles.editBox} value={editSummary} onChange={(event) => setEditSummary(event.target.value)} placeholder="Approval summary" />{item.draft_body && <><input className={styles.editInput} value={editDraftSubject} onChange={(event) => setEditDraftSubject(event.target.value)} placeholder="Message subject" /><textarea className={styles.editBox} value={editDraftBody} onChange={(event) => setEditDraftBody(event.target.value)} placeholder="Draft message" /></>}<div className={styles.actions}><button className={styles.primary} disabled={busy} onClick={() => saveSummary(item)}>Save v{(item.version || 1)+1}</button><button className={styles.secondary} onClick={() => setEditId(null)}>Cancel</button></div></> : <><h3>{item.summary}</h3>{item.draft_body && <div className={styles.draftPreview}>{item.draft_subject && <b>{item.draft_subject}</b>}<p>{item.draft_body}</p></div>}{item.invoice && <div className={styles.invoiceTotals}><div><span>Subtotal</span><b>{formatMoney(item.invoice.subtotal,item.invoice.currency)}</b></div><div><span>GST / tax ({(Number(item.invoice.tax_rate || 0)*100).toFixed(1)}%)</span><b>{formatMoney(item.invoice.tax_amount,item.invoice.currency)}</b></div><div><span>Total</span><b>{formatMoney(item.invoice.total_amount,item.invoice.currency)}</b></div></div>}{item.campaign && <div className={styles.note}>Prospect: {item.campaign.company_name} · ICP {item.campaign.icp_score}. Verified: {item.campaign.verified_observation}</div>}</>}
@@ -299,6 +381,11 @@ export function AgenticWorkspace() {
 
   const auditView = (
     <div className={styles.view}><span className={styles.eyebrow}>TRACEABLE CHANGES</span><h1>Audit Trail</h1><p>Recent workspace field changes, loaded with a server cursor.</p>
+      <div className={styles.pager}>
+        <button className={styles.secondary} disabled={!auditCursorStack.length} onClick={() => void previousAuditPage()}>Previous audit page</button>
+        <span>{audit.length ? '50 or fewer events on this page' : 'No events'}</span>
+        <button className={styles.secondary} disabled={!auditNextCursor} onClick={() => void nextAuditPage()}>Next audit page</button>
+      </div>
       <div className={styles.auditList}>{audit.map((item)=><article className={styles.auditRow} key={item.id}><span className={styles.auditDot}/><div><b>{item.field_name}</b><p>{item.old_value || '—'} → {item.new_value || '—'}</p><small>{item.actor_name} · {new Date(item.changed_at).toLocaleString()}</small></div></article>)}{!audit.length && <div className={styles.empty}>No audit events in this page.</div>}</div>
     </div>
   );
