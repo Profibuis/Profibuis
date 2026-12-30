@@ -398,3 +398,87 @@
   .commandStat strong { font-size:21px; }
   .commandPanel { padding:14px; }
 }
+
+
+/* Native lead creation form */
+.leadCreateForm {
+  margin: 16px 0 18px;
+  padding: 20px;
+  border: 1px solid #e4e8f1;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #fff, #fafbff);
+  box-shadow: 0 10px 28px rgba(28, 39, 66, .045);
+}
+.leadCreateHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 15px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #edf0f5;
+}
+.leadCreateHeading > div { display: grid; gap: 4px; }
+.leadCreateHeading b { color: #25314c; font-size: 14px; }
+.leadCreateHeading > div span { color: #929caf; font-size: 11px; }
+.leadCreateGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.leadCreateGrid label {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  color: #65718a;
+  font-size: 10px;
+  font-weight: 750;
+}
+.leadCreateGrid input,
+.leadCreateGrid select,
+.leadCreateGrid textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #e2e7f0;
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: #2d3953;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.leadCreateGrid input,
+.leadCreateGrid select { height: 39px; }
+.leadCreateGrid textarea { resize: vertical; line-height: 1.55; }
+.leadCreateGrid input:focus,
+.leadCreateGrid select:focus,
+.leadCreateGrid textarea:focus {
+  border-color: #9691ee;
+  box-shadow: 0 0 0 3px rgba(120, 112, 230, .12);
+}
+.leadCreateGrid input::placeholder,
+.leadCreateGrid textarea::placeholder { color: #aab2c1; }
+.leadNotes { grid-column: 1 / -1; }
+.leadFormActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #edf0f5;
+}
+.leadFormActions > span { color: #909bad; font-size: 10px; line-height: 1.5; }
+.leadFormActions button { flex: 0 0 auto; }
+
+@media (max-width: 700px) {
+  .leadCreateForm { padding: 15px; }
+  .leadCreateGrid { grid-template-columns: minmax(0, 1fr); }
+  .leadNotes { grid-column: auto; }
+  .leadFormActions { align-items: stretch; flex-direction: column; }
+  .leadFormActions button { width: 100%; }
+}
