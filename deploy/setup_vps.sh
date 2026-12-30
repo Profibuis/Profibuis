@@ -95,9 +95,31 @@ PrivateTmp=true
 WantedBy=multi-user.target
 EOF
 
+cat > /etc/systemd/system/profibuis-worker.service <<EOF
+[Unit]
+Description=Profibuis Durable Background Job Worker
+After=network.target profibuis.service
+
+[Service]
+Type=simple
+User=$APP_USER
+WorkingDirectory=$APP_DIR
+EnvironmentFile=$APP_DIR/.env
+ExecStart=$APP_DIR/.venv/bin/python -m backend.worker
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 systemctl daemon-reload
 systemctl enable --now profibuis
 systemctl restart profibuis
+systemctl enable --now profibuis-worker
 
 echo "[6/6] Installing daily encrypted backup & 48h token watchdog cron..."
 CRON_LINE="0 2 * * * cd $APP_DIR && set -a && . $APP_DIR/.env && set +a && $APP_DIR/.venv/bin/python backend/scripts/backup_and_watchdog.py >> $APP_DIR/logs/backup.log 2>&1"

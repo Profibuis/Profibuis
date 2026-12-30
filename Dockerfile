@@ -4,7 +4,7 @@
 # ENV=production hides /docs, /redoc and /openapi.json.
 # ==============================================================================
 
-FROM node:20-alpine AS frontend-builder
+FROM node:24-alpine AS frontend-builder
 
 WORKDIR /app/frontend
 ENV NEXT_TELEMETRY_DISABLED=1

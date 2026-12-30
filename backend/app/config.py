@@ -41,84 +41,103 @@ SUPPORTED_CURRENCIES: Dict[str, Dict[str, object]] = {
     "AED": {"symbol": "AED ", "code": "AED", "rate_from_usd": 3.67, "tax_label": "UAE VAT (5%)", "tax_rate": 0.05},
 }
 
-# Section 2.1: Global Geo-Adaptive 5-Tier Fixed-Price Ladder
+# Public pricing mirrors frontend/src/lib/catalog.ts. Keep the internal historical
+# trial record out of the public catalogue so clients never see it as a sellable plan.
+INTERNAL_TRIAL_TIER: Dict[str, object] = {
+    "id": "tier_0_trial",
+    "code": "Internal Trial",
+    "name": "Internal Trial",
+    "billing_cycle": "internal",
+    "max_users": 5,
+    "prices": {"INR": 999, "USD": 19, "EUR": 18, "GBP": 15, "AED": 70},
+    "badge": "Internal migration compatibility",
+    "highlights": ["Historical trial-credit ledger compatibility"],
+}
+
 PRICING_TIERS: List[Dict[str, object]] = [
     {
-        "id": "tier_0_trial",
-        "code": "Tier 0",
-        "name": "Live Pilot Trial (14 Days)",
-        "billing_cycle": "14-day trial (100% credited on upgrade)",
-        "max_users": 5,
-        "prices": {"INR": 999, "USD": 19, "EUR": 18, "GBP": 15, "AED": 70},
-        "badge": "100% Credited on Upgrade",
-        "highlights": [
-            "Up to 5 team members included",
-            "60-Second Sector Architect industry setup",
-            "2-Minute spreadsheet lead migration",
-            "100% fee credited toward any monthly plan",
-        ],
-    },
-    {
-        "id": "tier_1_starter",
-        "code": "Tier 1",
-        "name": "Basic Starter",
+        "id": "tier_basic",
+        "code": "Basic",
+        "name": "Basic",
         "billing_cycle": "monthly",
         "max_users": 3,
-        "prices": {"INR": 2500, "USD": 49, "EUR": 45, "GBP": 39, "AED": 180},
-        "badge": "Flat Tier Pricing — No Per-User Tax",
+        "prices": {"INR": 599, "USD": 9, "EUR": 8, "GBP": 7, "AED": 33},
+        "badge": "Flat Workspace Plan",
         "highlights": [
-            "Up to 3 team members included",
-            "Sub-2s 24/7 Concierge™ inquiry replies",
-            "Booking links & GST/VAT PDF quotes",
-            "Aegis™ privacy & consent protection",
+            "Up to 3 users included",
+            "Core CRM: Leads, Contacts, Companies & Pipeline",
+            "Tasks, Notes, Custom Fields & Search",
+            "Role-based access and tenant isolation",
         ],
     },
     {
-        "id": "tier_2_growth",
-        "code": "Tier 2",
+        "id": "tier_growth",
+        "code": "Growth",
         "name": "Growth",
         "billing_cycle": "monthly",
         "max_users": 8,
-        "prices": {"INR": 3500, "USD": 79, "EUR": 73, "GBP": 62, "AED": 290},
-        "badge": "High-Velocity SMBs",
+        "prices": {"INR": 999, "USD": 15, "EUR": 14, "GBP": 12, "AED": 55},
+        "badge": "Growing Teams",
         "highlights": [
-            "Up to 8 team members included",
-            "Instant Studio™ QR brochures (PDF & PNG)",
-            "Stalled deal alerts & automated follow-ups",
-            "2-Hour Human Takeover pause control",
+            "Up to 8 users included",
+            "Conversations, Campaigns and QR Studio",
+            "Pipeline alerts and follow-up reminders",
+            "Human-in-the-loop approval gates",
         ],
     },
     {
-        "id": "tier_3_scale_pro",
-        "code": "Tier 3",
-        "name": "Scale Pro",
+        "id": "tier_professional",
+        "code": "Professional",
+        "name": "Professional",
         "billing_cycle": "monthly",
         "max_users": 20,
-        "prices": {"INR": 6500, "USD": 149, "EUR": 137, "GBP": 118, "AED": 545},
+        "prices": {"INR": 1999, "USD": 29, "EUR": 27, "GBP": 23, "AED": 106},
         "badge": "Most Popular",
         "highlights": [
-            "Up to 20 team members included",
-            "Scout™ high-fit prospect discovery",
-            "Anti-poaching phone & email masking",
-            "Tally, QuickBooks & Xero ledger exports",
+            "Up to 20 users included",
+            "Scout discovery and lead intelligence",
+            "Workflow Studio and durable job queues",
+            "Aegis privacy masking and audit logs",
         ],
     },
     {
-        "id": "tier_4_ultra_pro",
-        "code": "Tier 4",
-        "name": "Ultra Pro",
+        "id": "tier_business",
+        "code": "Business",
+        "name": "Business",
         "billing_cycle": "monthly",
-        "max_users": -1,  # Unlimited
-        "prices": {"INR": 19500, "USD": 349, "EUR": 321, "GBP": 276, "AED": 1280},
-        "badge": "Full Autonomous Enterprise",
+        "max_users": 50,
+        "prices": {"INR": 2999, "USD": 45, "EUR": 41, "GBP": 35, "AED": 165},
+        "badge": "Multi-Team Operations",
         "highlights": [
-            "Unlimited Users (Flat Enterprise Tier)",
-            "All 12 iconic autonomous engines active",
-            "Pulse™ revenue forecasting & workflow control",
-            "Isolated Sandbox™ & 3-day grace protection",
+            "Up to 50 users included",
+            "Business Intelligence, Analytics and Reports",
+            "API access, integrations and exports",
+            "Dedicated Sandbox QA controls",
+        ],
+    },
+    {
+        "id": "tier_enterprise",
+        "code": "Enterprise",
+        "name": "Enterprise",
+        "billing_cycle": "custom",
+        "max_users": -1,
+        "prices": {"INR": 0, "USD": 0, "EUR": 0, "GBP": 0, "AED": 0},
+        "badge": "Self-Hosted / Dedicated",
+        "highlights": [
+            "Custom user allowance and deployment",
+            "Isolated workspace, security and audit controls",
+            "Optional private GPU worker for Morph and local inference",
+            "Custom integration scope and SLA terms",
         ],
     },
 ]
+
+LEGACY_TIER_ALIASES: Dict[str, str] = {
+    "tier_1_starter": "tier_basic",
+    "tier_2_growth": "tier_growth",
+    "tier_3_scale_pro": "tier_professional",
+    "tier_4_ultra_pro": "tier_business",
+}
 
 SUPPORTED_LANGUAGES: List[Dict[str, str]] = [
     {"code": "en", "name": "English"},
@@ -193,14 +212,32 @@ class Settings:
     def __post_init__(self) -> None:
         if not self.is_production:
             return
-        if self.jwt_secret in _DEV_SECRETS:
+        if _is_weak_secret(self.jwt_secret, minimum_length=32):
             self.jwt_secret = _persisted_secret(".jwt_secret", 48)
-        if self.admin_password in _DEV_PASSWORDS:
-            self.admin_password = _persisted_secret(".admin_initial_password", 18, announce=True)
+        if _is_weak_secret(self.admin_password, minimum_length=14):
+            self.admin_password = _persisted_secret(".admin_initial_password", 24, announce=True)
 
 
 _DEV_SECRETS = {"valueos-dev-change-this-secret-in-production-2026", "changeme", "secret", ""}
 _DEV_PASSWORDS = {"ValueOS@2026!", "changeme", "password", "admin", ""}
+
+
+def _is_weak_secret(value: str, minimum_length: int) -> bool:
+    """Reject known defaults, obvious placeholders and short production credentials."""
+    candidate = (value or "").strip()
+    lowered = candidate.lower()
+    return (
+        len(candidate) < minimum_length
+        or lowered in _DEV_SECRETS
+        or lowered in _DEV_PASSWORDS
+        or len(set(candidate)) < 8
+        or "change_me" in lowered
+        or "change-me" in lowered
+        or "changeme" in lowered
+        or "example" in lowered
+        or lowered.startswith("replace")
+        or lowered.startswith("your_")
+    )
 _SECRET_CACHE: Dict[str, str] = {}
 
 
@@ -215,9 +252,11 @@ def _persisted_secret(filename: str, nbytes: int, announce: bool = False) -> str
     try:
         if path.is_file():
             existing = path.read_text(encoding="utf-8").strip()
-            if existing:
+            if existing and len(existing) >= 32 and not _is_weak_secret(existing, minimum_length=32):
                 _SECRET_CACHE[filename] = existing
                 return existing
+            if existing:
+                path.unlink(missing_ok=True)
         data_dir.mkdir(parents=True, exist_ok=True)
         value = secrets.token_urlsafe(nbytes)
         path.write_text(value, encoding="utf-8")
@@ -230,7 +269,14 @@ def _persisted_secret(filename: str, nbytes: int, announce: bool = False) -> str
                 flush=True,
             )
         return value
-    except OSError:
+    except OSError as exc:
+        current_env = (
+            os.getenv("ENVIRONMENT") or os.getenv("ENV") or os.getenv("PROFIBUIS_ENV") or "development"
+        ).strip().lower()
+        if current_env in {"production", "prod"}:
+            raise RuntimeError(
+                f"Cannot persist production secret {filename}; mount writable persistent storage at {data_dir}."
+            ) from exc
         return _SECRET_CACHE.setdefault(filename, secrets.token_urlsafe(nbytes))
 
 

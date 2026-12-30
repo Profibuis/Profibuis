@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import threading
 import time
 from collections import defaultdict, deque
@@ -70,6 +71,19 @@ class ZeroTrustSecurityMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         client_ip = request.client.host if request.client else "127.0.0.1"
         path = request.url.path
+
+        # Cookie-authenticated mutations use a double-submit CSRF token.
+        # Explicit bearer clients (mobile/server-to-server) are not cookie-authenticated.
+        if (
+            path.startswith("/api/")
+            and request.method.upper() not in {"GET", "HEAD", "OPTIONS"}
+            and (request.cookies.get("valueos_access") or request.cookies.get("valueos_refresh"))
+            and not request.headers.get("Authorization")
+        ):
+            csrf_cookie = request.cookies.get("valueos_csrf") or ""
+            csrf_header = request.headers.get("X-CSRF-Token") or ""
+            if not csrf_cookie or not csrf_header or not hmac.compare_digest(csrf_cookie, csrf_header):
+                return JSONResponse(status_code=403, content={"detail": "CSRF validation failed."})
 
         if path.startswith("/api/") and rate_limiter.is_quarantined(client_ip):
             return JSONResponse(

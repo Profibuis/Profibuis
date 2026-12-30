@@ -260,6 +260,23 @@ def login(body: LoginRequest, request: Request, response: Response) -> Dict[str,
     }
     access_token = create_access_token(claims, expires_seconds=900)
     refresh_token = create_refresh_token(claims, expires_seconds=604800)
+    refresh_claims = decode_access_token(refresh_token, expected_type="refresh")
+    if not refresh_claims or not refresh_claims.get("jti"):
+        raise HTTPException(status_code=500, detail="Unable to establish refresh session.")
+    with db_session() as conn:
+        conn.execute(
+            """
+            INSERT INTO refresh_token_sessions (jti, user_id, workspace_id, expires_at, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                refresh_claims["jti"],
+                user["id"],
+                user["workspace_id"],
+                int(refresh_claims["exp"]),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
     csrf_token = uuid.uuid4().hex
     is_https = request.url.scheme == "https"
 
@@ -288,8 +305,9 @@ def login(body: LoginRequest, request: Request, response: Response) -> Dict[str,
         max_age=604800,
     )
     return {
+        # The refresh token is deliberately only delivered as an HttpOnly cookie.
+        # Access token remains in the response for non-browser bearer clients.
         "access_token": access_token,
-        "refresh_token": refresh_token,
         "csrf_token": csrf_token,
         "token_type": "bearer",
         "expires_in": 900,
@@ -311,18 +329,67 @@ def refresh_auth(
 ) -> Dict[str, Any]:
     if not valueos_refresh:
         raise HTTPException(status_code=401, detail="Missing refresh token")
-    payload = decode_access_token(valueos_refresh)
-    if not payload or payload.get("typ") != "refresh":
+    payload = decode_access_token(valueos_refresh, expected_type="refresh")
+    required = ("sub", "workspace_id", "role", "jti", "exp")
+    if not payload or any(not payload.get(key) for key in required):
         raise HTTPException(status_code=401, detail="Invalid refresh token")
+    # Revalidate the principal on every refresh so deleted users and changed
+    # workspace roles cannot keep minting sessions from stale JWT claims.
+    with db_session() as conn:
+        user = conn.execute(
+            "SELECT id, workspace_id, role, full_name, email FROM users WHERE id = ? AND workspace_id = ?",
+            (payload["sub"], payload["workspace_id"]),
+        ).fetchone()
+    if not user:
+        raise HTTPException(status_code=401, detail="User account no longer exists.")
     claims = {
-        "sub": payload["sub"],
-        "workspace_id": payload["workspace_id"],
-        "role": payload["role"],
-        "full_name": payload["full_name"],
-        "email": payload.get("email", ""),
+        "sub": user["id"],
+        "workspace_id": user["workspace_id"],
+        "role": user["role"],
+        "full_name": user["full_name"],
+        "email": user["email"],
     }
     new_access = create_access_token(claims, expires_seconds=900)
     new_refresh = create_refresh_token(claims, expires_seconds=604800)
+    next_payload = decode_access_token(new_refresh, expected_type="refresh")
+    if not next_payload or not next_payload.get("jti"):
+        raise HTTPException(status_code=500, detail="Unable to rotate refresh session.")
+
+    # Serialize rotation so concurrent refresh requests cannot both consume one token.
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    with db_session() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        session = conn.execute(
+            """
+            SELECT jti FROM refresh_token_sessions
+            WHERE jti = ? AND user_id = ? AND workspace_id = ?
+              AND expires_at > ? AND consumed_at IS NULL
+            """,
+            (payload["jti"], payload["sub"], payload["workspace_id"], int(now.timestamp())),
+        ).fetchone()
+        if not session:
+            raise HTTPException(status_code=401, detail="Refresh token has expired, been used, or been revoked.")
+        consumed = conn.execute(
+            "UPDATE refresh_token_sessions SET consumed_at = ? WHERE jti = ? AND consumed_at IS NULL",
+            (now_iso, payload["jti"]),
+        )
+        if consumed.rowcount != 1:
+            raise HTTPException(status_code=401, detail="Refresh token has already been used.")
+        conn.execute(
+            """
+            INSERT INTO refresh_token_sessions (jti, user_id, workspace_id, expires_at, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                next_payload["jti"],
+                claims["sub"],
+                claims["workspace_id"],
+                int(next_payload["exp"]),
+                now_iso,
+            ),
+        )
+
     is_https = request.url.scheme == "https"
     response.set_cookie("valueos_access", new_access, httponly=True, secure=is_https, samesite="strict", max_age=900)
     response.set_cookie("valueos_refresh", new_refresh, httponly=True, secure=is_https, samesite="strict", max_age=604800)
@@ -330,7 +397,18 @@ def refresh_auth(
 
 
 @router.post("/auth/logout")
-def logout(response: Response) -> Dict[str, str]:
+def logout(
+    response: Response,
+    valueos_refresh: Optional[str] = Cookie(default=None),
+) -> Dict[str, str]:
+    if valueos_refresh:
+        payload = decode_access_token(valueos_refresh, expected_type="refresh")
+        if payload and payload.get("jti"):
+            with db_session() as conn:
+                conn.execute(
+                    "UPDATE refresh_token_sessions SET consumed_at = ? WHERE jti = ? AND consumed_at IS NULL",
+                    (datetime.now(timezone.utc).isoformat(), payload["jti"]),
+                )
     response.delete_cookie("valueos_access")
     response.delete_cookie("valueos_refresh")
     response.delete_cookie("valueos_csrf")
@@ -895,46 +973,13 @@ async def payment_webhook(
     x_valueos_timestamp: Optional[str] = Header(default=None),
     x_valueos_signature: Optional[str] = Header(default=None),
 ) -> Dict[str, Any]:
-    secret = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
-    if not secret:
-        raise HTTPException(status_code=503, detail="Payment webhook secret is not configured.")
-    raw_body = await request.body()
-    if not verify_webhook_hmac(secret, x_valueos_timestamp, x_valueos_signature, raw_body, max_skew_seconds=300):
-        raise HTTPException(status_code=401, detail="Invalid or replayed webhook signature.")
-    try:
-        payload = json.loads(raw_body.decode("utf-8"))
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
-
-    event_id = str(payload.get("event_id") or payload.get("id") or "").strip()
-    event_type = str(payload.get("event_type") or payload.get("event") or "").strip().lower()
-    inv_id = str(payload.get("invoice_id") or "").strip()
-    if not event_id:
-        raise HTTPException(status_code=400, detail="Missing webhook event_id.")
-    if event_type and event_type not in {"invoice.paid", "payment.captured", "subscription.activated"}:
-        return {"status": "ignored", "event_id": event_id, "event_type": event_type}
-
-    now = datetime.now(timezone.utc).isoformat()
-    with db_session() as conn:
-        seen = conn.execute("SELECT event_id FROM processed_webhook_events WHERE event_id = ?", (event_id,)).fetchone()
-        if seen:
-            return {"status": "duplicate_ignored", "event_id": event_id}
-        if inv_id:
-            inv = conn.execute("SELECT id, currency, total_amount FROM billing_invoices WHERE id = ?", (inv_id,)).fetchone()
-            if not inv:
-                raise HTTPException(status_code=404, detail="Invoice not found.")
-            if payload.get("currency") and str(payload["currency"]).upper() != str(inv["currency"]).upper():
-                raise HTTPException(status_code=400, detail="Webhook currency mismatch.")
-            if payload.get("amount") is not None and abs(float(payload["amount"]) - float(inv["total_amount"])) > 0.01:
-                raise HTTPException(status_code=400, detail="Webhook amount mismatch.")
-        conn.execute(
-            "INSERT INTO processed_webhook_events (event_id, provider, event_type, invoice_id, processed_at) VALUES (?, ?, ?, ?, ?)",
-            (event_id, str(payload.get("provider") or "razorpay"), event_type or "payment.verified", inv_id, now),
-        )
-    if inv_id:
-        return complete_checkout_payment(inv_id)
-    return {"status": "verified", "event_id": event_id}
-
+    # Checkout session creation currently produces no provider order or payment URL.
+    # A signed webhook alone is not proof of a payment against an invoice. Keep settlement
+    # closed until a real provider adapter, order/payment ID binding, and end-to-end tests exist.
+    raise HTTPException(
+        status_code=503,
+        detail="Live payments are disabled until provider checkout and payment-to-invoice verification are implemented.",
+    )
 
 @router.get("/billing/invoices")
 def list_invoices(

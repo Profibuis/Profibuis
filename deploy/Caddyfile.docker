@@ -1,0 +1,18 @@
+# Docker-specific Caddyfile. Unlike the VPS host Caddyfile, the API is reached
+# by Docker service DNS, not 127.0.0.1 (which would point back to this Caddy container).
+{$CUSTOM_DOMAIN:profibuis.com}, www.{$CUSTOM_DOMAIN:profibuis.com} {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Frame-Options "DENY"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    @immutable path /_next/static/*
+    header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+    reverse_proxy api:7860
+}

@@ -213,8 +213,12 @@ def test_05_auto_mcp_context_resolution(client):
 def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
     inr = client.get("/api/v1/billing/pricing?currency=INR").json()
     usd = client.get("/api/v1/billing/pricing?currency=USD").json()
-    assert [t["price"] for t in inr["tiers"]] == [999, 2500, 3500, 6500, 19500]
-    assert [t["price"] for t in usd["tiers"]] == [19, 49, 79, 149, 349]
+    assert [t["price"] for t in inr["tiers"]] == [599, 999, 1999, 2999, 0]
+    assert [t["price"] for t in usd["tiers"]] == [9, 15, 29, 45, 0]
+    assert [t["id"] for t in inr["tiers"]] == [
+        "tier_basic", "tier_growth", "tier_professional", "tier_business", "tier_enterprise"
+    ]
+    assert all(t["billing_cycle"] != "internal" for t in inr["tiers"])
 
     # Fixed-price refusal
     neg = client.post(
@@ -230,7 +234,8 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
         "/api/v1/billing/checkout",
         json={"tier_id": "tier_2_growth", "currency": "INR", "customer_name": "City Motors"},
     ).json()
-    assert chk["subtotal"] == 3500.0
+    assert chk["subtotal"] == 999.0
+    assert chk["tier_id"] == "tier_growth"  # Legacy tier_2_growth is mapped to the current canonical ID.
     assert chk["trial_credit_applied"] == 999.0
     assert chk["payment_provider"] == "razorpay_upi"
     assert chk["invoice_number"].startswith("PRF-")
@@ -240,6 +245,15 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
     assert blocked.status_code == 403
     assert chk["checkout_url"] == ""
     assert chk["payment_status"] == "disabled_pending_provider"
+
+    enterprise_checkout = client.post(
+        "/api/v1/billing/checkout",
+        json={"tier_id": "tier_enterprise", "currency": "INR", "customer_name": "Enterprise Prospect"},
+    )
+    assert enterprise_checkout.status_code == 400
+
+    webhook = client.post("/api/v1/billing/webhook/payment", json={})
+    assert webhook.status_code == 503
 
     t0 = time.perf_counter()
     pdf_res = client.get(f"/api/v1/billing/invoices/{chk['invoice_id']}/pdf")
@@ -1098,7 +1112,7 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
         json={"message": "Which plan should I pick for 8 users?", "mode": "public", "currency": "INR"},
     )
     assert plan_rec.status_code == 200
-    assert "Growth" in plan_rec.json()["reply"] and "3,500" in plan_rec.json()["reply"]
+    assert "Growth" in plan_rec.json()["reply"] and "₹999" in plan_rec.json()["reply"]
 
     bridge_q = client.post(
         "/api/v1/teri/chat",
@@ -1311,7 +1325,7 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
     assert multi_q.status_code == 200
     multi_body = multi_q.json()
     assert multi_body["intent_label"] == "Multi-Intent Executive Fusion"
-    assert "Growth" in multi_body["reply"] and "3,500" in multi_body["reply"]
+    assert "Growth" in multi_body["reply"] and "₹999" in multi_body["reply"]
     assert "Aegis™" in multi_body["reply"]
     assert multi_body["mini_preview"] is not None
     assert "dental" in multi_body["mini_preview"]["sector_label"].lower() or "clinic" in multi_body["mini_preview"]["sector_label"].lower()
@@ -1363,3 +1377,69 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
 
     assert _Path("frontend/public/manifest.webmanifest").is_file()
     assert _Path("frontend/public/sw.js").is_file()
+
+
+def test_refresh_token_rotation_is_single_use_and_cookie_only(client):
+    from backend.app.db import db_session
+    from backend.app.security import create_refresh_token, decode_access_token
+
+    # This route is exercised as a browser cookie session, not a bearer API request.
+    client.headers.pop("Authorization", None)
+    claims = {
+        "sub": "usr_ashwin",
+        "workspace_id": "ws_demo",
+        "role": "owner",
+        "full_name": "Ashwin",
+        "email": "ashwin@valueos.ai",
+    }
+    refresh = create_refresh_token(claims)
+    decoded = decode_access_token(refresh, expected_type="refresh")
+    assert decoded and decoded.get("jti")
+
+    with db_session() as conn:
+        conn.execute(
+            """
+            INSERT INTO refresh_token_sessions (jti, user_id, workspace_id, expires_at, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                decoded["jti"],
+                claims["sub"],
+                claims["workspace_id"],
+                int(decoded["exp"]),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+    csrf = "csrf-test-token"
+    client.cookies.set("valueos_refresh", refresh)
+    client.cookies.set("valueos_csrf", csrf)
+    first = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf})
+    assert first.status_code == 200, first.text
+    assert "refresh_token" not in first.json()
+
+    # Clear the new cookies set by the first response, then replay only the original cookie.
+    client.cookies.clear()
+    client.cookies.set("valueos_refresh", refresh)
+    client.cookies.set("valueos_csrf", csrf)
+    replay = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf})
+    assert replay.status_code == 401
+
+
+def test_cookie_authenticated_mutations_require_csrf(client):
+    from backend.app.security import create_access_token
+
+    client.headers.pop("Authorization", None)
+    claims = {
+        "sub": "usr_ashwin",
+        "workspace_id": "ws_demo",
+        "role": "owner",
+        "full_name": "Ashwin",
+    }
+    access = create_access_token(claims)
+    client.cookies.set("valueos_access", access)
+    client.cookies.set("valueos_csrf", "expected-csrf")
+    blocked = client.put("/api/v1/brand", json={"name": "No CSRF"})
+    assert blocked.status_code == 403
+    accepted = client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": "expected-csrf"})
+    assert accepted.status_code == 200
