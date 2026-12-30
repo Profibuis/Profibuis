@@ -6,6 +6,7 @@ Usage:
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -13,6 +14,7 @@ import os
 import sqlite3
 import sys
 import zlib
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -25,13 +27,25 @@ from backend.app.config import BASE_DIR, get_settings  # noqa: E402
 from backend.app.services.enterprise_ops import inspect_token_watchdog  # noqa: E402
 
 
-def _derive_encryption_key(secret: str) -> bytes:
-    return hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), b"profibuis-backup-salt-v1", 100_000, dklen=32)
+_LEGACY_BACKUP_SALT = b"profibuis-backup-salt-v1"
+_BACKUP_FORMAT_V2 = "profibuis-aesgcm-v2"
+_BACKUP_KDF_ITERATIONS = 600_000
+
+
+def _derive_encryption_key(secret: str, salt: bytes, iterations: int = _BACKUP_KDF_ITERATIONS) -> bytes:
+    if len(salt) != 16 or not 100_000 <= int(iterations) <= 1_000_000:
+        raise ValueError("Invalid backup encryption parameters.")
+    return hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), salt, int(iterations), dklen=32)
+
+
+def _legacy_derive_encryption_key(secret: str) -> bytes:
+    """Read-only compatibility for the old v1 backup envelope."""
+    return hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), _LEGACY_BACKUP_SALT, 100_000, dklen=32)
 
 
 def _xor_stream(data: bytes, key: bytes) -> bytes:
+    """Legacy v1 decoder only. New backups are encrypted with AES-256-GCM."""
     out = bytearray(len(data))
-    block = b""
     counter = 0
     for i in range(0, len(data), 32):
         block = hashlib.sha256(key + counter.to_bytes(4, "big")).digest()
@@ -42,19 +56,64 @@ def _xor_stream(data: bytes, key: bytes) -> bytes:
     return bytes(out)
 
 
+def _canonical_backup_header(meta: Dict[str, Any]) -> bytes:
+    return json.dumps(meta, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _encrypt_backup_envelope(sqlite_bytes: bytes, secret: str) -> bytes:
+    """Compress and encrypt a SQLite snapshot with AES-256-GCM and a fresh salt/nonce."""
+    if not secret or len(secret) < 32 or "change_me" in secret.lower() or "changeme" in secret.lower():
+        raise ValueError("PROFIBUIS_BACKUP_SECRET must be a unique random secret of at least 32 characters.")
+    salt = os.urandom(16)
+    nonce = os.urandom(12)
+    key = _derive_encryption_key(secret, salt)
+    meta = {
+        "format": _BACKUP_FORMAT_V2,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "kdf": "PBKDF2-HMAC-SHA256",
+        "iterations": _BACKUP_KDF_ITERATIONS,
+        "salt_b64": base64.urlsafe_b64encode(salt).decode("ascii"),
+        "nonce_b64": base64.urlsafe_b64encode(nonce).decode("ascii"),
+        "sqlite_sha256": hashlib.sha256(sqlite_bytes).hexdigest(),
+    }
+    header = _canonical_backup_header(meta)
+    ciphertext = AESGCM(key).encrypt(nonce, zlib.compress(sqlite_bytes, level=6), header)
+    return header + b"\n" + ciphertext
+
+
 def verify_encrypted_backup(envelope_path: Path, secret: str) -> bool:
-    """Verifies HMAC-SHA256 tag and decrypts/decompresses SQLite bytes to confirm backup integrity."""
-    raw = envelope_path.read_bytes()
-    header_end = raw.index(b"\n")
-    meta = json.loads(raw[:header_end].decode("utf-8"))
-    ciphertext = raw[header_end + 1 :]
-    key = _derive_encryption_key(secret)
-    expected_mac = hmac.new(key, ciphertext, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected_mac, meta["hmac_sha256"]):
+    """Authenticate and decrypt v2 AES-GCM backups; retain verification for legacy v1 archives."""
+    try:
+        raw = envelope_path.read_bytes()
+        header_end = raw.index(b"\n")
+        header = raw[:header_end]
+        meta = json.loads(header.decode("utf-8"))
+        ciphertext = raw[header_end + 1 :]
+
+        if meta.get("format") == _BACKUP_FORMAT_V2:
+            salt = base64.urlsafe_b64decode(meta["salt_b64"].encode("ascii"))
+            nonce = base64.urlsafe_b64decode(meta["nonce_b64"].encode("ascii"))
+            if len(nonce) != 12 or meta.get("kdf") != "PBKDF2-HMAC-SHA256":
+                return False
+            key = _derive_encryption_key(secret, salt, int(meta["iterations"]))
+            authenticated_header = _canonical_backup_header(meta)
+            compressed = AESGCM(key).decrypt(nonce, ciphertext, authenticated_header)
+        elif meta.get("format") == "profibuis-enc-v1":
+            key = _legacy_derive_encryption_key(secret)
+            expected_mac = hmac.new(key, ciphertext, hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(expected_mac, meta.get("hmac_sha256", "")):
+                return False
+            compressed = _xor_stream(ciphertext, key)
+        else:
+            return False
+
+        sqlite_bytes = zlib.decompress(compressed)
+        return (
+            sqlite_bytes[:15] == b"SQLite format 3"
+            and hashlib.sha256(sqlite_bytes).hexdigest() == meta["sqlite_sha256"]
+        )
+    except (OSError, ValueError, KeyError, TypeError, UnicodeDecodeError, zlib.error):
         return False
-    plain_compressed = _xor_stream(ciphertext, key)
-    sqlite_bytes = zlib.decompress(plain_compressed)
-    return sqlite_bytes[:15] == b"SQLite format 3" and hashlib.sha256(sqlite_bytes).hexdigest() == meta["sqlite_sha256"]
 
 
 def run_daily_backup_and_watchdog(
@@ -88,19 +147,16 @@ def run_daily_backup_and_watchdog(
     plain_bytes = temp_plain.read_bytes()
     temp_plain.unlink(missing_ok=True)
 
-    # 2. Compress + encrypt + authenticate with HMAC-SHA256
-    secret = os.getenv("PROFIBUIS_BACKUP_SECRET") or settings.jwt_secret
-    key = _derive_encryption_key(secret)
-    compressed = zlib.compress(plain_bytes, level=6)
-    ciphertext = _xor_stream(compressed, key)
-    meta = {
-        "format": "profibuis-enc-v1",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "sqlite_sha256": hashlib.sha256(plain_bytes).hexdigest(),
-        "hmac_sha256": hmac.new(key, ciphertext, hashlib.sha256).hexdigest(),
-    }
+    # 2. Compress + authenticate + encrypt using AES-256-GCM with fresh salt and nonce.
+    secret = (os.getenv("PROFIBUIS_BACKUP_SECRET") or "").strip()
+    if settings.is_production and (
+        len(secret) < 32 or "change_me" in secret.lower() or "changeme" in secret.lower()
+    ):
+        raise RuntimeError("Set a unique PROFIBUIS_BACKUP_SECRET (at least 32 random characters) before production backups.")
+    if not secret:
+        secret = settings.jwt_secret  # Local development convenience only.
     enc_path = out_dir / f"profibuis-backup-{ts}.enc"
-    enc_path.write_bytes(json.dumps(meta, separators=(",", ":")).encode("utf-8") + b"\n" + ciphertext)
+    enc_path.write_bytes(_encrypt_backup_envelope(plain_bytes, secret))
 
     if not verify_encrypted_backup(enc_path, secret):
         raise RuntimeError("Encrypted backup round-trip verification failed.")
