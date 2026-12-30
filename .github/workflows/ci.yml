@@ -25,6 +25,8 @@ jobs:
           pip check
       - name: Compile Python sources
         run: python -m compileall -q backend
+      - name: Validate self-hosted Docker Compose configuration
+        run: docker compose --file deploy/docker-compose.oss.yml --env-file deploy/.env.oss.example config --quiet
       - name: Verify Firebase cannot publish repository root
         run: |
           python -c "import json; c=json.load(open('firebase.json')); assert c['hosting']['public'] == 'frontend/out'; assert '**/data/**' in c['hosting']['ignore']"
