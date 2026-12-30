@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
-from backend.app.security import create_access_token
+from backend.app.security import create_access_token, create_refresh_token, decode_access_token
 
 
 @pytest.fixture
@@ -93,3 +93,16 @@ def test_rep_cannot_modify_brand_403(anon_client):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert res.status_code == 403
+
+
+def test_refresh_token_is_never_accepted_as_api_access_token(anon_client):
+    refresh = create_refresh_token(
+        {"sub": "usr_ashwin", "workspace_id": "ws_demo", "role": "owner", "full_name": "Owner"}
+    )
+    assert decode_access_token(refresh) is None
+    assert decode_access_token(refresh, expected_type="refresh") is not None
+    res = anon_client.get(
+        "/api/v1/leads",
+        headers={"Authorization": f"Bearer {refresh}"},
+    )
+    assert res.status_code == 401
