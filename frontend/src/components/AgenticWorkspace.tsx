@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, apiFetch, formatMoney, getApiBase } from '@/lib/api';
+import { ApiError, apiFetch, formatMoney, getApiBase, getCsrfToken } from '@/lib/api';
 import { AgentConstellation } from './AgentConstellation';
 import {
   AnalyticsModule,
