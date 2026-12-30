@@ -58,15 +58,33 @@ async function readError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, message, code);
 }
 
-export async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
-  const base = getApiBase();
-  const response = await fetch(`${base}${path}`, {
-    credentials: 'include',
+async function sendRequest(base: string, path: string, options: RequestInit): Promise<Response> {
+  return fetch(`${base}${path}`, {
     ...options,
+    credentials: options.credentials || 'include',
     headers: buildHeaders(options),
   });
-  if (!response.ok) throw await readError(response);
+}
 
+export async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
+  const base = getApiBase();
+  let response = await sendRequest(base, path, options);
+  const isSessionEndpoint = /\\/auth\\/(login|refresh|logout)(?:[/?]|$)/i.test(path);
+  const isStreamBody = typeof ReadableStream !== 'undefined' && options.body instanceof ReadableStream;
+
+  // Access cookies are short-lived by design. Refresh once before surfacing an expired session.
+  if (response.status === 401 && !isSessionEndpoint && !isStreamBody) {
+    const refreshed = await fetch(`${base}/api/v1/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    }).catch(() => null);
+    if (refreshed?.ok) {
+      response = await sendRequest(base, path, options);
+    }
+  }
+
+  if (!response.ok) throw await readError(response);
   if (response.status === 204) return undefined as T;
   const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('application/json')) return response.json();
