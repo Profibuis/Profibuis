@@ -271,15 +271,19 @@ export function AgenticWorkspace() {
       headline: 'A faster, clearer way to manage customer relationships',
       booking_url: 'https://profibuis.com/signin/',
     };
-    const requestOptions: RequestInit = {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json', Accept: format === 'pdf' ? 'application/pdf' : 'image/png' },
-      body: JSON.stringify(payload),
-    };
     const response = format === 'png'
-      ? await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/png`, requestOptions)
-      : await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/pdf`, requestOptions);
+      ? await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/png`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', Accept: 'image/png' },
+          body: JSON.stringify(payload),
+        })
+      : await fetch(`${getApiBase()}/api/v1/documents/qr-pamphlet/pdf`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/pdf' },
+          body: JSON.stringify(payload),
+        });
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
       throw new Error(detail || `QR export failed (${response.status})`);
