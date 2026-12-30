@@ -1,6 +1,7 @@
 """Static frontend-to-FastAPI route parity and CORS regression tests."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
