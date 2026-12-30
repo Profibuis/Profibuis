@@ -7,6 +7,7 @@ const results = [];
 async function runViewport(path, width, height, { anonymous = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   const notFoundResources = [];
+  const leadRows = [];
   page.on('response', (response) => {
     if (response.status() === 404) notFoundResources.push(response.url());
     const authPath = new URL(response.url()).pathname;
@@ -60,8 +61,24 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
       };
     } else if (pathname.endsWith('/deals')) {
       body = { items: [], total: 0, limit: 60, offset: 0, has_more: false };
+    } else if (pathname.endsWith('/leads') && method === 'POST') {
+      const input = request.postDataJSON() || {};
+      body = {
+        id: 'lead_browser_qa',
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        company: input.company,
+        stage: input.stage,
+        estimated_value: input.estimated_value,
+        currency: input.currency,
+        source_channel: input.source_channel,
+        pii_masked: false,
+      };
+      leadRows.unshift(body);
+      status = 201;
     } else if (pathname.endsWith('/leads')) {
-      body = [];
+      body = leadRows;
     } else if (pathname.endsWith('/approvals') || pathname.endsWith('/audit-logs')) {
       body = { items: [], limit: 50, next_cursor: null, has_more: false };
     } else if (pathname.endsWith('/enterprise/workflows')) {
@@ -94,6 +111,23 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
   }
   if (path.startsWith('/dashboard/') && anonymous && !page.url().includes('/signin/')) {
     errors.push('auth-redirect: anonymous dashboard access did not redirect to /signin/.');
+  }
+
+  if (path.startsWith('/dashboard/') && !anonymous) {
+    try {
+      await page.getByRole('button', { name: 'Create a new lead' }).click();
+      await page.getByPlaceholder('Full name').fill('Browser QA Lead');
+      await page.getByPlaceholder('Company name').fill('Profibuis QA');
+      await page.getByPlaceholder('qa@company.com').fill('qa@profibuis.com');
+      await page.getByRole('button', { name: 'Save lead' }).click();
+      await page.getByRole('row').filter({ hasText: 'Browser QA Lead' }).waitFor();
+      await page.getByRole('button', { name: 'Hide Teri assistant' }).click();
+      await page.getByRole('button', { name: 'Show Teri assistant' }).waitFor();
+      await page.getByRole('button', { name: 'Show Teri assistant' }).click();
+      await page.getByRole('button', { name: 'Hide Teri assistant' }).waitFor();
+    } catch (error) {
+      errors.push(`workspace-interaction@${width}: ${error.message}`);
+    }
   }
 
   const dimensions = await page.evaluate(() => ({
