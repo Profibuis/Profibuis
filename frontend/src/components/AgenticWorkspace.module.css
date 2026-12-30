@@ -984,3 +984,25 @@
   .workspace :global(.card) { padding:15px; }
   .workspace :global(.table-wrap) { max-width:100%; }
 }
+
+
+.recordLink {
+  display:inline;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#2c3a58;
+  font:inherit;
+  font-size:11px;
+  font-weight:800;
+  text-align:left;
+  cursor:pointer;
+}
+.recordLink:hover { color:#574dd5; text-decoration:underline; text-underline-offset:3px; }
+.recordLink:focus-visible {
+  outline:2px solid rgba(89,79,226,.34);
+  outline-offset:3px;
+  border-radius:3px;
+}
+.selectedRow td { background:#f6f5ff; }
+.selectedRow td:first-child { box-shadow:inset 3px 0 #665ce5; }
