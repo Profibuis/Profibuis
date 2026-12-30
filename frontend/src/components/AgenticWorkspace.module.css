@@ -837,7 +837,7 @@
   .layoutCompact .canvas,.layoutCompact .leftRail { grid-column:auto; }
   .leftRail {
     position:sticky;
-    top:0;
+    top:108px;
     z-index:20;
     width:100%;
     height:auto;
