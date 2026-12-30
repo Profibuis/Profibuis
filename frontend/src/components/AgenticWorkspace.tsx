@@ -8,7 +8,6 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
-  CheckCircle2,
   Columns3,
   History,
   LayoutDashboard,
