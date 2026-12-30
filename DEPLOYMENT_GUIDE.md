@@ -123,6 +123,8 @@ Use the API origin only, without an `/api` suffix. The Worker preserves the inco
 
 The Worker does **not** create or host the backend. Deploy FastAPI separately and verify `/health` and `/ready` before setting the origin. Do not point `PROFIBUIS_API_ORIGIN` back to the same Worker hostname, as that would create a proxy loop.
 
+For a manual deployment from the repository root, run `npm run build` first and then `npm run deploy`. The Wrangler config intentionally does not define a second custom build command, so Cloudflare Workers Builds does not compile the Next.js app twice.
+
 For a deliberate Cloudflare Pages migration, the separate Pages Function at `frontend/functions/api/[[path]].ts` and `frontend/public/_routes.json` can be used instead. Do not configure both deployment models for the same production hostname.
 
 For self-hosted Nginx, the `/api/` location in the repository's `nginx.conf` must be ordered before the static `try_files` location and its upstream must point at the actual FastAPI service address in that deployment. The Docker/VPS network address may differ from `127.0.0.1:8000`; adjust it to the API service reachable from that Nginx process.
