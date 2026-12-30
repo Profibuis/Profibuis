@@ -104,6 +104,16 @@ CREATE TABLE IF NOT EXISTS security_quarantine (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS refresh_token_sessions (
+    jti TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    workspace_id TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    consumed_at TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_refresh_sessions_user ON refresh_token_sessions (user_id, expires_at);
+
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
