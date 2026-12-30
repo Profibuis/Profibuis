@@ -14,14 +14,17 @@ jobs:
     name: Backend Syntax & Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install -r backend/requirements.txt
+        run: python -m pip install --upgrade pip\n        pip install -r backend/requirements-dev.txt\n        pip check
       - name: Compile Python sources
         run: python -m compileall -q backend
+      - name: Verify Firebase cannot publish repository root
+        run: |
+          python -c "import json; c=json.load(open('firebase.json')); assert c['hosting']['public'] == 'frontend/out'; assert '**/data/**' in c['hosting']['ignore']"
       - name: Run pytest
         env:
           ENV: test
@@ -36,9 +39,9 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
