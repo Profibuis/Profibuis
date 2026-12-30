@@ -644,6 +644,23 @@ export function AgenticWorkspace() {
           <button onClick={() => openView('audit')}><b>Audit Trail</b><span>Review traceable changes in this workspace</span><i>Open audit trail →</i></button>
         </div>
       </section>
+
+      <section className={styles.commandPanel}>
+        <div className={styles.commandPanelHead}>
+          <div><span className={styles.eyebrow}>TRACEABLE WORK</span><h2>Recent workspace activity</h2></div>
+          <button className={styles.textButton} onClick={() => openView('audit')}>Open audit trail →</button>
+        </div>
+        {audit.length ? <div className={styles.activityList}>
+          {audit.slice(0,5).map((entry) => <div className={styles.activityRow} key={entry.id}>
+            <span className={styles.activityIcon}><History size={15}/></span>
+            <span className={styles.activityCopy}>
+              <b>{String(entry.field_name || 'Workspace record').replace(/_/g,' ')} updated</b>
+              <small>{entry.actor_name || 'Workspace member'} · {entry.lead_id || 'Customer record'}</small>
+            </span>
+            <time>{entry.changed_at ? new Date(entry.changed_at).toLocaleDateString() : 'Recent'}</time>
+          </div>)}
+        </div> : <div className={styles.activityEmpty}>No recent field changes have been recorded for this workspace.</div>}
+      </section>
     </div>
   );
 
