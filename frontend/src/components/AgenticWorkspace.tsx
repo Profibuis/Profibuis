@@ -817,16 +817,16 @@ export function AgenticWorkspace() {
   return <main className={styles.workspace}>
     <header className={styles.topBar}><a href="/" className={styles.brand}>Profibuis<span>OS</span></a><div className={styles.workspaceState}><i/>Workspace</div><div className={styles.topActions}><button className={styles.secondary} onClick={refreshCurrentView}>Sync data</button><button className={styles.secondary} onClick={()=>void signOut()}>Sign out</button></div></header>
     <div className={styles.layout}>
-      <aside className={styles.leftRail}>
+      <nav className={styles.leftRail} aria-label="Workspace navigation">
         {NAV.map((item,index)=><React.Fragment key={item.id}>
           {(index===0 || NAV[index-1].group!==item.group) && <span className={styles.railLabel}>{item.group}</span>}
-          <button className={view===item.id ? styles.navActive : styles.navButton} onClick={()=>openView(item.id)}>
+          <button className={view===item.id ? styles.navActive : styles.navButton} onClick={()=>openView(item.id)} aria-current={view===item.id ? 'page' : undefined}>
             <span className={styles.navIcon}><item.icon size={16} strokeWidth={1.8} /></span><span>{item.label}</span>
             {item.id==='approvals' && pendingCount>0 && <b className={styles.navBadge}>{pendingCount}</b>}
           </button>
         </React.Fragment>)}
         <div className={styles.railFoot}>Workspace-scoped data · Humans approve important actions</div>
-      </aside>
+      </nav>
       <section className={styles.canvas}>{banner && <div className={styles.banner} role="status">{banner}<button onClick={()=>setBanner('')}>×</button></div>}{loading && <div className={styles.loading}>Loading workspace…</div>}{moduleLoading && <div className={styles.loadHint}>Refreshing module data…</div>}{contents[view]}</section>
       <aside className={styles.teriPane}><div className={styles.teriHeader}><div className={styles.teriAvatar}>T</div><div><b>Teri™ Co-Pilot</b><small>Workspace assistant</small></div><span className={styles.presence}/></div><div className={styles.contextBox}><span>ACTIVE CONTEXT</span><b>{selectedLead ? selectedLead.name : NAV.find((item)=>item.id===view)?.label}</b><small>{selectedLead ? (selectedLead.company || 'Direct client') + ' · ' + selectedLead.stage : 'Select a lead for more context.'}</small></div><div className={styles.teriBody}><div className={styles.teriMessage}>I can help summarize lead risk, prepare follow-ups and place drafts into the human review queue.</div>{copilotReply && <div className={styles.teriMessage}>{copilotReply}</div>}{draft && <div className={styles.draftPreview}><b>Draft preview</b>{draft.subject && <strong>{draft.subject}</strong>}<p>{draft.body}</p><button className={styles.primary} disabled={busy} onClick={queueDraft}>Add to approvals</button></div>}</div>{selectedLead && <button className={styles.secondary} disabled={busy} onClick={draftFollowUp}>Draft lead follow-up</button>}<div className={styles.composer}><textarea rows={3} value={copilotInput} onChange={(event)=>setCopilotInput(event.target.value)} placeholder="Ask Teri about this workspace…"/><button className={styles.primary} disabled={busy || !copilotInput.trim()} onClick={askTeri}>Ask Teri</button></div><small className={styles.teriFoot}>Teri prepares. You decide. The approval gate controls what happens next.</small></aside>
     </div>
