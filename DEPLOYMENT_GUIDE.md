@@ -107,8 +107,8 @@ The preferred Cloudflare deployment for this repository is a **Worker with stati
 
 For the Cloudflare dashboard under **Workers & Pages → profibuis → Settings → Build**, use:
 - **Root directory:** `/` (repository root).
-- **Build command:** leave blank; the root Wrangler `build.command` builds the frontend during `wrangler deploy`.
-- **Deploy command:** `npm run deploy`.
+- **Build command:** `npm run build`. Workers Builds must be explicitly told to run the Next.js build here; it does not currently use the custom `build.command` inside Wrangler configuration for its dashboard build step.
+- **Deploy command:** `npm run deploy` (uses the repository-pinned Wrangler CLI and root `wrangler.jsonc`).
 - **Preview command:** keep the Cloudflare default `npx wrangler preview` only after a Preview-specific API origin and safe preview routing have been configured; otherwise disable preview deployments.
 
 In the Worker **Settings → Variables and Secrets**, set `PROFIBUIS_API_ORIGIN` as a Production variable (and a Preview variable when Preview deployments are enabled):
