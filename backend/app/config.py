@@ -212,14 +212,29 @@ class Settings:
     def __post_init__(self) -> None:
         if not self.is_production:
             return
-        if self.jwt_secret in _DEV_SECRETS:
+        if _is_weak_secret(self.jwt_secret, minimum_length=32):
             self.jwt_secret = _persisted_secret(".jwt_secret", 48)
-        if self.admin_password in _DEV_PASSWORDS:
-            self.admin_password = _persisted_secret(".admin_initial_password", 18, announce=True)
+        if _is_weak_secret(self.admin_password, minimum_length=14):
+            self.admin_password = _persisted_secret(".admin_initial_password", 24, announce=True)
 
 
 _DEV_SECRETS = {"valueos-dev-change-this-secret-in-production-2026", "changeme", "secret", ""}
 _DEV_PASSWORDS = {"ValueOS@2026!", "changeme", "password", "admin", ""}
+
+
+def _is_weak_secret(value: str, minimum_length: int) -> bool:
+    """Reject known defaults, obvious placeholders and short production credentials."""
+    candidate = (value or "").strip()
+    lowered = candidate.lower()
+    return (
+        len(candidate) < minimum_length
+        or lowered in _DEV_SECRETS
+        or lowered in _DEV_PASSWORDS
+        or "change_me" in lowered
+        or "changeme" in lowered
+        or lowered.startswith("replace")
+        or lowered.startswith("your_")
+    )
 _SECRET_CACHE: Dict[str, str] = {}
 
 
@@ -234,9 +249,11 @@ def _persisted_secret(filename: str, nbytes: int, announce: bool = False) -> str
     try:
         if path.is_file():
             existing = path.read_text(encoding="utf-8").strip()
-            if existing:
+            if existing and len(existing) >= 32 and not _is_weak_secret(existing, minimum_length=32):
                 _SECRET_CACHE[filename] = existing
                 return existing
+            if existing:
+                path.unlink(missing_ok=True)
         data_dir.mkdir(parents=True, exist_ok=True)
         value = secrets.token_urlsafe(nbytes)
         path.write_text(value, encoding="utf-8")
@@ -249,7 +266,14 @@ def _persisted_secret(filename: str, nbytes: int, announce: bool = False) -> str
                 flush=True,
             )
         return value
-    except OSError:
+    except OSError as exc:
+        current_env = (
+            os.getenv("ENVIRONMENT") or os.getenv("ENV") or os.getenv("PROFIBUIS_ENV") or "development"
+        ).strip().lower()
+        if current_env in {"production", "prod"}:
+            raise RuntimeError(
+                f"Cannot persist production secret {filename}; mount writable persistent storage at {data_dir}."
+            ) from exc
         return _SECRET_CACHE.setdefault(filename, secrets.token_urlsafe(nbytes))
 
 
