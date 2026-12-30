@@ -9,8 +9,10 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
   const notFoundResources = [];
   page.on('response', (response) => {
     if (response.status() === 404) notFoundResources.push(response.url());
-    if (response.status() === 401 && !/\\/auth\\/(me|refresh)(?:[/?]|$)/i.test(response.url())) {
+    const authPath = new URL(response.url()).pathname;
+    if (response.status() === 401 && !['/api/v1/auth/me', '/api/v1/auth/refresh'].includes(authPath)) {
       errors.push(`unauthorized@${path}@${width}: ${response.url()}`);
+    }
     }
   });
   page.on('console', (message) => {
