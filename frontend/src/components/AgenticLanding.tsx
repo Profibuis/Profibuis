@@ -230,7 +230,7 @@ export function AgenticLanding() {
           <p>Current published INR prices are loaded from the billing catalogue. Enterprise is scoped by quote.</p>
         </div>
         <div className={styles.priceGrid}>
-          {plans.map((plan:any)=><article key={plan.name} className={styles.priceCard}><b>{plan.name}</b><strong>{plan.name==='Enterprise' ? 'Custom' : formatMoney(Number(plan.price || 0),'INR')}<small>{plan.name==='Enterprise' ? '' : '/ month'}</small></strong><p>{plan.description}</p><Link href="/signin/" className={styles.priceLink}>{plan.name==='Enterprise' ? 'Talk to our team' : 'Choose this workspace'} ↗</Link></article>)}
+          {plans.map((plan:any)=><article key={plan.name} className={styles.priceCard}><b>{plan.name}</b><strong>{plan.name==='Enterprise' ? 'Custom' : formatMoney(Number(plan.price || 0),'INR')}<small>{plan.name==='Enterprise' ? '' : '/ month'}</small></strong><p>{plan.description}</p><Link href={plan.name==='Enterprise' ? 'mailto:support@profibuis.com?subject=Profibuis%20Enterprise' : '/signin/'} className={styles.priceLink}>{plan.name==='Enterprise' ? 'Talk to our team' : 'Sign in to continue'} ↗</Link></article>)}
         </div>
       </section>
 
