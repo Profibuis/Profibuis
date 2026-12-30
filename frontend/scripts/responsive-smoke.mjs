@@ -23,7 +23,7 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
     let body = {};
     let status = 200;
 
-    if (pathname.endsWith('/auth/me') && (anonymous || path.startsWith('/signin/'))) {
+    if ((pathname.endsWith('/auth/me') || pathname.endsWith('/auth/refresh')) && (anonymous || path.startsWith('/signin/'))) {
       status = 401;
       body = { detail: 'Not authenticated' };
     } else if (pathname.endsWith('/billing/pricing')) {
