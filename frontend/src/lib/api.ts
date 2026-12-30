@@ -20,6 +20,15 @@ export function getApiBase(): string {
   return 'http://127.0.0.1:8000';
 }
 
+export function getCsrfToken(): string {
+  if (typeof document === 'undefined') return '';
+  const prefix = 'valueos_csrf=';
+  const item = document.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix));
+  if (!item) return '';
+  try { return decodeURIComponent(item.slice(prefix.length)); }
+  catch { return ''; }
+}
+
 function buildHeaders(options: RequestInit): Headers {
   const headers = new Headers(options.headers);
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
@@ -27,6 +36,11 @@ function buildHeaders(options: RequestInit): Headers {
     headers.set('Content-Type', 'application/json');
   }
   headers.set('Accept', headers.get('Accept') || 'application/json');
+  const method = (options.method || 'GET').toUpperCase();
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !headers.has('X-CSRF-Token')) {
+    const csrf = getCsrfToken();
+    if (csrf) headers.set('X-CSRF-Token', csrf);
+  }
   return headers;
 }
 
@@ -77,7 +91,10 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     const refreshed = await fetch(`${base}/api/v1/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(getCsrfToken() ? { 'X-CSRF-Token': getCsrfToken() } : {}),
+      },
     }).catch(() => null);
     if (refreshed?.ok) {
       response = await sendRequest(base, path, options);
