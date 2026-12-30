@@ -844,7 +844,7 @@ export function AgenticWorkspace() {
         <button className={styles.iconAction} onClick={refreshCurrentView} aria-label="Sync workspace data" title="Sync data">
           <RefreshCw size={15}/>
         </button>
-        <button className={styles.assistantToggle} onClick={()=>setShowAssistant((visible)=>!visible)} aria-expanded={showAssistant}>
+        <button className={styles.assistantToggle} aria-label={showAssistant ? 'Hide Teri assistant' : 'Show Teri assistant'} onClick={()=>setShowAssistant((visible)=>!visible)} aria-expanded={showAssistant}>
           {showAssistant ? <PanelRightClose size={15}/> : <PanelRightOpen size={15}/>}
           <span>Teri</span>
         </button>
