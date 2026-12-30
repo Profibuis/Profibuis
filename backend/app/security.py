@@ -66,9 +66,19 @@ def create_refresh_token(payload: Dict[str, Any], expires_seconds: int = 604800)
     return ".".join(segments + [_b64url_encode(sig)])
 
 
-def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
+def decode_access_token(token: str, expected_type: str = "access") -> Optional[Dict[str, Any]]:
+    """Validate signature, fixed algorithm, expiry, and token purpose.
+
+    Refresh tokens must be decoded with expected_type="refresh"; they are never
+    accepted as bearer access tokens by the default validation path.
+    """
     try:
+        if not isinstance(token, str) or len(token) > 8192:
+            return None
         header_b64, body_b64, sig_b64 = token.split(".")
+        header = json.loads(_b64url_decode(header_b64).decode("utf-8"))
+        if header.get("alg") != "HS256" or header.get("typ") != "JWT":
+            return None
         signing_input = f"{header_b64}.{body_b64}".encode("ascii")
         secret = get_settings().jwt_secret.encode("utf-8")
         expected_sig = hmac.new(secret, signing_input, hashlib.sha256).digest()
@@ -76,7 +86,11 @@ def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
         if not hmac.compare_digest(expected_sig, actual_sig):
             return None
         payload = json.loads(_b64url_decode(body_b64).decode("utf-8"))
-        if int(payload.get("exp", 0)) < int(time.time()):
+        if not isinstance(payload, dict):
+            return None
+        if int(payload.get("exp", 0)) <= int(time.time()):
+            return None
+        if payload.get("typ") != expected_type:
             return None
         return payload
     except Exception:
