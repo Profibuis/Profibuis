@@ -14,6 +14,7 @@ import os
 import sqlite3
 import sys
 import zlib
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -112,7 +113,7 @@ def verify_encrypted_backup(envelope_path: Path, secret: str) -> bool:
             sqlite_bytes[:15] == b"SQLite format 3"
             and hashlib.sha256(sqlite_bytes).hexdigest() == meta["sqlite_sha256"]
         )
-    except (OSError, ValueError, KeyError, TypeError, UnicodeDecodeError, zlib.error):
+    except (OSError, ValueError, KeyError, TypeError, UnicodeDecodeError, zlib.error, InvalidTag):
         return False
 
 
