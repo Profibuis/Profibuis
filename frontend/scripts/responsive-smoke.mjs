@@ -13,7 +13,6 @@ async function runViewport(path, width, height, { anonymous = false } = {}) {
     if (response.status() === 401 && !['/api/v1/auth/me', '/api/v1/auth/refresh'].includes(authPath)) {
       errors.push(`unauthorized@${path}@${width}: ${response.url()}`);
     }
-    }
   });
   page.on('console', (message) => {
     // The sign-in page intentionally receives 401 from /auth/me and /auth/refresh
