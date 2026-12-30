@@ -215,6 +215,10 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
     usd = client.get("/api/v1/billing/pricing?currency=USD").json()
     assert [t["price"] for t in inr["tiers"]] == [599, 999, 1999, 2999, 0]
     assert [t["price"] for t in usd["tiers"]] == [9, 15, 29, 45, 0]
+    assert [t["id"] for t in inr["tiers"]] == [
+        "tier_basic", "tier_growth", "tier_professional", "tier_business", "tier_enterprise"
+    ]
+    assert all(t["billing_cycle"] != "internal" for t in inr["tiers"])
 
     # Fixed-price refusal
     neg = client.post(
@@ -231,6 +235,7 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
         json={"tier_id": "tier_2_growth", "currency": "INR", "customer_name": "City Motors"},
     ).json()
     assert chk["subtotal"] == 999.0
+    assert chk["tier_id"] == "tier_growth"  # Legacy tier_2_growth is mapped to the current canonical ID.
     assert chk["trial_credit_applied"] == 999.0
     assert chk["payment_provider"] == "razorpay_upi"
     assert chk["invoice_number"].startswith("PRF-")
@@ -240,6 +245,15 @@ def test_06_global_5_tier_fixed_pricing_and_zero_negotiation(client):
     assert blocked.status_code == 403
     assert chk["checkout_url"] == ""
     assert chk["payment_status"] == "disabled_pending_provider"
+
+    enterprise_checkout = client.post(
+        "/api/v1/billing/checkout",
+        json={"tier_id": "tier_enterprise", "currency": "INR", "customer_name": "Enterprise Prospect"},
+    )
+    assert enterprise_checkout.status_code == 400
+
+    webhook = client.post("/api/v1/billing/webhook/payment", json={})
+    assert webhook.status_code == 503
 
     t0 = time.perf_counter()
     pdf_res = client.get(f"/api/v1/billing/invoices/{chk['invoice_id']}/pdf")
