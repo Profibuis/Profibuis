@@ -4,7 +4,7 @@ const errors = [];
 const browser = await chromium.launch({ headless: true });
 const results = [];
 
-async function runViewport(path, width, height) {
+async function runViewport(path, width, height, { anonymous = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   const notFoundResources = [];
   page.on('response', (response) => {
@@ -21,8 +21,12 @@ async function runViewport(path, width, height) {
     const pathname = url.pathname;
     const method = request.method();
     let body = {};
+    let status = 200;
 
-    if (pathname.endsWith('/billing/pricing')) {
+    if (pathname.endsWith('/auth/me') && (anonymous || path.startsWith('/signin/'))) {
+      status = 401;
+      body = { detail: 'Not authenticated' };
+    } else if (pathname.endsWith('/billing/pricing')) {
       body = { tiers: [
         { name: 'Basic', price: 599, highlights: ['Core CRM'] },
         { name: 'Growth', price: 999, highlights: ['Growing teams'] },
@@ -67,14 +71,23 @@ async function runViewport(path, width, height) {
     }
 
     if (method === 'GET' || method === 'HEAD') {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+      await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     } else {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+      await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     }
   });
 
   await page.goto(`http://127.0.0.1:4173${path}`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
+  if (path.startsWith('/signin/')) {
+    await page.getByLabel('Work email').waitFor();
+    await page.getByLabel('Password').waitFor();
+    await page.getByRole('button', { name: /sign in to profibuis/i }).waitFor();
+  }
+  if (path.startsWith('/dashboard/') && anonymous && !page.url().includes('/signin/')) {
+    errors.push('auth-redirect: anonymous dashboard access did not redirect to /signin/.');
+  }
+
   const dimensions = await page.evaluate(() => ({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -94,6 +107,9 @@ try {
   await runViewport('/', 380, 844);
   await runViewport('/dashboard/', 1440, 900);
   await runViewport('/dashboard/', 380, 844);
+  await runViewport('/signin/', 1440, 900);
+  await runViewport('/signin/', 380, 844);
+  await runViewport('/dashboard/', 1440, 900, { anonymous: true });
 } finally {
   await browser.close();
 }
