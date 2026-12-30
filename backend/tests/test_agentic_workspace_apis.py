@@ -223,3 +223,21 @@ def test_workflow_list_toggle_and_run_support_browser_cookie_session(api_client)
         headers={"X-CSRF-Token": "workflow-csrf"},
     )
     assert restored.status_code == 200, restored.text
+
+
+def test_deal_quote_preview_calculates_discount_and_gst_server_side(api_client):
+    client, _ = api_client
+    quote = client.post(
+        "/api/v1/deals/lead_01/quote-preview",
+        json={"discount_percent": 10, "currency": "INR"},
+    )
+    assert quote.status_code == 200, quote.text
+    result = quote.json()
+    assert result["quote_preview_only"] is True
+    assert result["invoice_created"] is False
+    assert result["payment_initiated"] is False
+    assert result["subtotal"] >= 0
+    assert result["discount_amount"] == round(result["subtotal"] * 0.10, 2)
+    assert result["taxable_amount"] == round(result["subtotal"] - result["discount_amount"], 2)
+    assert result["tax_amount"] == round(result["taxable_amount"] * result["tax_rate"], 2)
+    assert result["total_amount"] == round(result["taxable_amount"] + result["tax_amount"], 2)
