@@ -101,18 +101,20 @@ cd frontend && npm ci && npm run build && cd ..
 ```
 
 
-## Cloudflare Pages API forwarding
+## Cloudflare Workers static site and API forwarding
 
-The static site can call the API through same-origin `/api/*` paths. The repository includes a Cloudflare Pages Function at `frontend/functions/api/[[path]].ts` and a Pages routing manifest at `frontend/public/_routes.json`.
+The preferred Cloudflare deployment for this repository is a **Worker with static assets**. Wrangler uses `frontend/worker.ts` as the entry point, serves the Next.js export from `frontend/out`, and runs the Worker first on `/api/*`. This is different from a Cloudflare Pages Function deployment.
 
-Before deploying the Pages build, set this **Cloudflare Pages environment variable** for both Production and Preview as appropriate:
+In the Cloudflare Worker settings, set `PROFIBUIS_API_ORIGIN` as a Production variable (and a Preview variable when Preview deployments are enabled):
 
 | Variable | Value |
 | --- | --- |
 | `PROFIBUIS_API_ORIGIN` | The HTTPS origin of the deployed FastAPI service, for example `https://api.profibuis.com` |
 
-Use the API origin only, without an `/api` suffix. The Pages function forwards the original path and query string plus GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS methods. It forwards cookies and authorization headers and returns an explicit JSON 503 if the origin is missing, or 502 if the upstream is unreachable. A production origin must use HTTPS.
+Use the API origin only, without an `/api` suffix. The Worker preserves the incoming path, query string, method, cookies, authorization headers and response cookies. It returns an explicit JSON 503 if the origin is missing or 502 if the upstream cannot be reached. Production API origins must use HTTPS.
 
-The Pages function does **not** create or host the backend. Deploy FastAPI separately and verify `/health` and `/ready` before setting the origin. Do not point `PROFIBUIS_API_ORIGIN` back to the same Pages hostname, as that would create a proxy loop.
+The Worker does **not** create or host the backend. Deploy FastAPI separately and verify `/health` and `/ready` before setting the origin. Do not point `PROFIBUIS_API_ORIGIN` back to the same Worker hostname, as that would create a proxy loop.
+
+For a deliberate Cloudflare Pages migration, the separate Pages Function at `frontend/functions/api/[[path]].ts` and `frontend/public/_routes.json` can be used instead. Do not configure both deployment models for the same production hostname.
 
 For self-hosted Nginx, the `/api/` location in the repository's `nginx.conf` must be ordered before the static `try_files` location and its upstream must point at the actual FastAPI service address in that deployment. The Docker/VPS network address may differ from `127.0.0.1:8000`; adjust it to the API service reachable from that Nginx process.
