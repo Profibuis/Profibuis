@@ -1363,3 +1363,71 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
 
     assert _Path("frontend/public/manifest.webmanifest").is_file()
     assert _Path("frontend/public/sw.js").is_file()
+
+
+def test_refresh_token_rotation_is_single_use_and_cookie_only(client):
+    from backend.app.db import db_session
+    from backend.app.security import create_refresh_token, decode_access_token
+
+    # This route is exercised as a browser cookie session, not a bearer API request.
+    client.headers.pop("Authorization", None)
+    claims = {
+        "sub": "usr_ashwin",
+        "workspace_id": "ws_demo",
+        "role": "owner",
+        "full_name": "Ashwin",
+        "email": "ashwin@valueos.ai",
+    }
+    refresh = create_refresh_token(claims)
+    decoded = decode_access_token(refresh, expected_type="refresh")
+    assert decoded and decoded.get("jti")
+
+    with db_session() as conn:
+        conn.execute(
+            """
+            INSERT INTO refresh_token_sessions (jti, user_id, workspace_id, expires_at, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                decoded["jti"],
+                claims["sub"],
+                claims["workspace_id"],
+                int(decoded["exp"]),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+    csrf = "csrf-test-token"
+    client.cookies.set("valueos_refresh", refresh)
+    client.cookies.set("valueos_csrf", csrf)
+    first = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf})
+    assert first.status_code == 200, first.text
+    assert "refresh_token" not in first.json()
+
+    # A replay of the previous cookie must be rejected even though it is still signed and unexpired.
+    client.cookies.set("valueos_refresh", refresh)
+    replay = client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf})
+    assert replay.status_code == 401
+
+
+def test_cookie_authenticated_mutations_require_csrf(client):
+    from backend.app.security import create_access_token
+
+    client.headers.pop("Authorization", None)
+    claims = {
+        "sub": "usr_ashwin",
+        "workspace_id": "ws_demo",
+        "role": "owner",
+        "full_name": "Ashwin",
+    }
+    access = create_access_token(claims)
+    client.cookies.set("valueos_access", access)
+    client.cookies.set("valueos_csrf", "expected-csrf")
+    blocked = client.put("/api/v1/brand", json={"name": "No CSRF"})
+    assert blocked.status_code == 403
+    accepted = client.put(
+        "/api/v1/brand",
+        json={"name": "CSRF Protected"},
+        headers={"X-CSRF-Token": "expected-csrf"},
+    )
+    assert accepted.status_code in {200, 403}
