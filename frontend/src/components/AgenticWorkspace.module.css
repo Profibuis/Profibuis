@@ -1006,3 +1006,53 @@
 }
 .selectedRow td { background:#f6f5ff; }
 .selectedRow td:first-child { box-shadow:inset 3px 0 #665ce5; }
+
+
+.activityList { display:grid; }
+.activityRow {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  min-height:54px;
+  padding:9px 0;
+  border-top:1px solid #eff1f6;
+}
+.activityIcon {
+  width:31px;
+  height:31px;
+  flex:0 0 31px;
+  display:grid;
+  place-items:center;
+  border-radius:10px;
+  color:#6b61d9;
+  background:#f2f1ff;
+}
+.activityCopy { min-width:0; display:grid; gap:3px; }
+.activityCopy b {
+  color:#3a4660;
+  font-size:11px;
+  font-weight:750;
+  text-transform:capitalize;
+}
+.activityCopy small {
+  color:#97a1b2;
+  font-size:9px;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+.activityRow time {
+  margin-left:auto;
+  flex:0 0 auto;
+  color:#9aa4b5;
+  font-size:9px;
+}
+.activityEmpty {
+  padding:15px 0 3px;
+  border-top:1px solid #eff1f6;
+  color:#95a0b1;
+  font-size:10px;
+}
+@media (max-width:540px) {
+  .activityRow time { display:none; }
+}
