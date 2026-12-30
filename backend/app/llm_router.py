@@ -261,16 +261,32 @@ class LiteLLMModel:
 
     def status_snapshot(self) -> List[Dict[str, Any]]:
         rows = []
+        oss_only = os.getenv("OSS_ONLY_MODE", "true").strip().lower() not in {"0", "false", "no"}
         for idx, spec in enumerate(self.providers, start=1):
             cb = self.circuits[spec.name]
+            configured = self._is_provider_configured(spec)
+            if cb.state == "OPEN":
+                status_label = "Cooling Down"
+            elif not configured and oss_only and not spec.optional_local:
+                status_label = "Disabled by OSS-only mode"
+            elif not configured:
+                status_label = "Not configured or unavailable"
+            elif cb.total_calls == 0:
+                status_label = "Configured; awaiting successful call"
+            elif cb.failures > 0:
+                status_label = "Degraded; recent failures"
+            elif cb.total_successes > 0:
+                status_label = "Operational"
+            else:
+                status_label = "Unverified"
             rows.append(
                 {
                     "priority": idx,
                     "provider": spec.name,
                     "model": spec.model,
-                    "configured": self._is_provider_configured(spec),
+                    "configured": configured,
                     "circuit_state": cb.state,
-                    "status_label": "Operational" if cb.state == "CLOSED" else "Cooling Down",
+                    "status_label": status_label,
                     "failures": cb.failures,
                     "total_calls": cb.total_calls,
                     "total_successes": cb.total_successes,
