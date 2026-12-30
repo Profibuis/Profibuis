@@ -103,9 +103,15 @@ cd frontend && npm ci && npm run build && cd ..
 
 ## Cloudflare Workers static site and API forwarding
 
-The preferred Cloudflare deployment for this repository is a **Worker with static assets**. Wrangler uses `frontend/worker.ts` as the entry point, serves the Next.js export from `frontend/out`, and runs the Worker first on `/api/*`. This is different from a Cloudflare Pages Function deployment.
+The preferred Cloudflare deployment for this repository is a **Worker with static assets**. The repository-root `wrangler.jsonc` is the source of truth for Cloudflare Workers Builds; it points to `frontend/worker.ts` and serves the Next.js export from `frontend/out`. The Worker runs first on `/api/*`. A matching `frontend/wrangler.jsonc` is retained for deployments whose configured project root is `frontend/`.
 
-In the Cloudflare Worker settings, set `PROFIBUIS_API_ORIGIN` as a Production variable (and a Preview variable when Preview deployments are enabled):
+For the Cloudflare dashboard under **Workers & Pages → profibuis → Settings → Build**, use:
+- **Root directory:** `/` (repository root).
+- **Build command:** leave blank; the root Wrangler `build.command` builds the frontend during `wrangler deploy`.
+- **Deploy command:** `npm run deploy`.
+- **Preview command:** `npm run deploy` only when preview deployments should publish a separate Worker version; otherwise disable preview deployments until their routing and API origin are configured.
+
+In the Worker **Settings → Variables and Secrets**, set `PROFIBUIS_API_ORIGIN` as a Production variable (and a Preview variable when Preview deployments are enabled):
 
 | Variable | Value |
 | --- | --- |
