@@ -1112,7 +1112,7 @@ def test_23_profibuis_pip_and_huggingface_open_weights_routing(client):
         json={"message": "Which plan should I pick for 8 users?", "mode": "public", "currency": "INR"},
     )
     assert plan_rec.status_code == 200
-    assert "Growth" in plan_rec.json()["reply"] and "3,500" in plan_rec.json()["reply"]
+    assert "Growth" in plan_rec.json()["reply"] and "₹999" in plan_rec.json()["reply"]
 
     bridge_q = client.post(
         "/api/v1/teri/chat",
